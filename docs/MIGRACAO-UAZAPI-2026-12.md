@@ -31,6 +31,7 @@ Nenhum token aparece neste arquivo. Os valores vivem só nos cofres
 | Shallom Tapiocaria | desconectada desde 29/10 |
 | Cozinha Gourmet da Dri | desconectada desde 08/11 |
 | Admin FlyControl (Boteco VT) | token já recusado (aparelho apagado) |
+| Rocket Pizzaria | sem fluxo no n8n; aparelho existia no cofre |
 
 Nenhuma estava conectada: a troca não derruba atendimento em andamento.
 
@@ -55,3 +56,19 @@ Em lote: `POST /api/whatsapp/servidor` com cabeçalho `admintoken`
 2. Os aparelhos antigos continuam no servidor antigo (nada foi apagado lá).
    As lojas reconectam pela tela; o painel procura o aparelho pela
    identificação da loja e não cria duplicata.
+
+## Resultado da execução (02/12/2026)
+
+- Segredos do Worker trocados: `UAZAPI_BASE_URL`, `UAZAPI_ADMIN_TOKEN`,
+  `UAZAPI_MAX_INSTANCES` (100) e `WHATSAPP_MONITOR_SECRET` (novo).
+- Migração em lote: 6 lojas com aparelho novo no servidor novo, aviso de
+  mensagem apontado para o fluxo de cada uma. Rodada 3 vezes: nenhuma
+  duplicata. Todas aguardando a leitura do QR Code pelo lojista.
+- Aparelho `conectfly-vendas-maya` criado para o WhatsApp de vendas (o
+  servidor antigo dele está fora do ar), com aviso apontado para o fluxo
+  "receber mensagens fly control". **Falta** trocar endereço e token nos 3
+  blocos HTTP desse fluxo e ler o QR Code.
+- Monitor no n8n: "WhatsApp — Monitor do servidor UAZAPI" (a cada 15 min,
+  e-mail no máximo 1x/hora).
+- Farmácia Preço Bom e TG Baterias: mantidos no servidor antigo por decisão
+  do dono (exigem reler QR no celular do cliente).
