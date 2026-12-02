@@ -155,6 +155,103 @@ export type InstanciaUazapi = {
   lastDisconnectReason?: string;
 };
 
+/**
+ * Quantos aparelhos a assinatura da UAZAPI comporta.
+ *
+ * Vem do ambiente (`UAZAPI_MAX_INSTANCES`) porque muda quando o plano muda;
+ * sem ele, vale o plano contratado em dezembro de 2026: 100 aparelhos.
+ */
+export function limiteDeInstancias(): number {
+  const n = Number.parseInt((process.env.UAZAPI_MAX_INSTANCES || "").trim(), 10);
+  return Number.isFinite(n) && n > 0 ? n : 100;
+}
+
+/**
+ * "Este token não é deste servidor."
+ *
+ * Acontece quando trocamos de servidor da UAZAPI: o token guardado no banco
+ * foi emitido pelo servidor antigo, e o novo nunca ouviu falar dele. É a chave
+ * do apartamento antigo — não está quebrada, só não abre a porta nova.
+ */
+export function tokenNaoReconhecido(r: RespostaUazapi<unknown>): boolean {
+  return !r.ok && r.status === 401;
+}
+
+export type InstanciaDaConta = InstanciaUazapi & { adminField01?: string };
+
+/** Todos os aparelhos da conta. Só o servidor chama: exige a chave de administrador. */
+export async function listarInstancias(): Promise<RespostaUazapi<InstanciaDaConta[]>> {
+  const cfg = configUazapi();
+  if (!cfg) {
+    return {
+      ok: false,
+      erro: "A integração com o WhatsApp ainda não foi configurada neste ambiente.",
+      podeTentarDeNovo: false,
+    };
+  }
+  const r = await chamar<unknown>("/instance/all", { metodo: "GET", adminToken: cfg.adminToken });
+  if (!r.ok) return r;
+  return { ok: true, dados: Array.isArray(r.dados) ? (r.dados as InstanciaDaConta[]) : [] };
+}
+
+/**
+ * Garante que a loja tenha UM aparelho no servidor atual — e só um.
+ *
+ * Antes de criar, procura na conta um aparelho já marcado com a identificação
+ * da loja (`adminField01`). Se achar, reaproveita. É o que impede duplicata
+ * quando a criação é pedida duas vezes (clique duplo, migração rodada de
+ * novo, ou a resposta da UAZAPI que se perdeu no caminho): é o caderno de
+ * reservas que confere se o nome já está lá antes de escrever de novo.
+ *
+ * Também respeita o limite da assinatura, para a 101ª loja receber uma
+ * mensagem clara em vez de um erro genérico do fornecedor.
+ */
+export async function garantirInstanciaDaLoja(
+  nome: string,
+  tenantId: string,
+): Promise<
+  RespostaUazapi<{ token: string; id: string | null; nome: string; reaproveitada: boolean }>
+> {
+  const lista = await listarInstancias();
+  if (!lista.ok) return lista;
+
+  const existente = lista.dados.find((i) => i.adminField01 === tenantId && i.token);
+  if (existente?.token) {
+    return {
+      ok: true,
+      dados: {
+        token: existente.token,
+        id: existente.id ?? null,
+        nome: existente.name ?? nome,
+        reaproveitada: true,
+      },
+    };
+  }
+
+  if (lista.dados.length >= limiteDeInstancias()) {
+    return {
+      ok: false,
+      erro: "O limite de aparelhos de WhatsApp da plataforma foi atingido. Fale com o suporte.",
+      podeTentarDeNovo: false,
+    };
+  }
+
+  const criada = await criarInstancia(nome, tenantId);
+  if (!criada.ok) return criada;
+  const token = criada.dados.token ?? criada.dados.instance?.token;
+  if (!token) {
+    return {
+      ok: false,
+      erro: "O WhatsApp não devolveu a credencial do aparelho.",
+      podeTentarDeNovo: true,
+    };
+  }
+  return {
+    ok: true,
+    dados: { token, id: criada.dados.instance?.id ?? null, nome, reaproveitada: false },
+  };
+}
+
 /** Cria o aparelho na UAZAPI. Só precisa acontecer UMA vez por restaurante. */
 export async function criarInstancia(
   nome: string,

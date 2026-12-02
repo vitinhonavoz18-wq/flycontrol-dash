@@ -106,6 +106,7 @@ import { Route as ApiPublicVitrineHeroRouteImport } from './routes/api/public/vi
 import { Route as ApiWebhooksInfinitypayRouteImport } from './routes/api/webhooks.infinitypay'
 import { Route as ApiWebhooksSyncpayRouteImport } from './routes/api/webhooks.syncpay'
 import { Route as ApiWebhooksWhatsappStatusRouteImport } from './routes/api/webhooks.whatsapp-status'
+import { Route as ApiWhatsappServidorRouteImport } from './routes/api/whatsapp.servidor'
 import { Route as AppAdminAffiliatesIndexRouteImport } from './routes/_app/admin/affiliates.index'
 import { Route as AppAdminAffiliatesAuditRouteImport } from './routes/_app/admin/affiliates.audit'
 import { Route as AppAdminAffiliatesCommissionsRouteImport } from './routes/_app/admin/affiliates.commissions'
@@ -623,6 +624,11 @@ const ApiWebhooksWhatsappStatusRoute =
     path: '/api/webhooks/whatsapp-status',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiWhatsappServidorRoute = ApiWhatsappServidorRouteImport.update({
+  id: '/api/whatsapp/servidor',
+  path: '/api/whatsapp/servidor',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppAdminAffiliatesIndexRoute = AppAdminAffiliatesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -824,6 +830,7 @@ export interface FileRoutesByFullPath {
   '/api/webhooks/infinitypay': typeof ApiWebhooksInfinitypayRoute
   '/api/webhooks/syncpay': typeof ApiWebhooksSyncpayRoute
   '/api/webhooks/whatsapp-status': typeof ApiWebhooksWhatsappStatusRoute
+  '/api/whatsapp/servidor': typeof ApiWhatsappServidorRoute
   '/admin/': typeof AppAdminIndexRoute
   '/inventory/': typeof AppInventoryIndexRoute
   '/affiliates/dashboard/': typeof AffiliatesDashboardIndexRoute
@@ -936,6 +943,7 @@ export interface FileRoutesByTo {
   '/api/webhooks/infinitypay': typeof ApiWebhooksInfinitypayRoute
   '/api/webhooks/syncpay': typeof ApiWebhooksSyncpayRoute
   '/api/webhooks/whatsapp-status': typeof ApiWebhooksWhatsappStatusRoute
+  '/api/whatsapp/servidor': typeof ApiWhatsappServidorRoute
   '/admin': typeof AppAdminIndexRoute
   '/inventory': typeof AppInventoryIndexRoute
   '/affiliates/dashboard': typeof AffiliatesDashboardIndexRoute
@@ -1055,6 +1063,7 @@ export interface FileRoutesById {
   '/api/webhooks/infinitypay': typeof ApiWebhooksInfinitypayRoute
   '/api/webhooks/syncpay': typeof ApiWebhooksSyncpayRoute
   '/api/webhooks/whatsapp-status': typeof ApiWebhooksWhatsappStatusRoute
+  '/api/whatsapp/servidor': typeof ApiWhatsappServidorRoute
   '/_app/admin/': typeof AppAdminIndexRoute
   '/_app/inventory/': typeof AppInventoryIndexRoute
   '/affiliates/dashboard/': typeof AffiliatesDashboardIndexRoute
@@ -1174,6 +1183,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/infinitypay'
     | '/api/webhooks/syncpay'
     | '/api/webhooks/whatsapp-status'
+    | '/api/whatsapp/servidor'
     | '/admin/'
     | '/inventory/'
     | '/affiliates/dashboard/'
@@ -1286,6 +1296,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/infinitypay'
     | '/api/webhooks/syncpay'
     | '/api/webhooks/whatsapp-status'
+    | '/api/whatsapp/servidor'
     | '/admin'
     | '/inventory'
     | '/affiliates/dashboard'
@@ -1404,6 +1415,7 @@ export interface FileRouteTypes {
     | '/api/webhooks/infinitypay'
     | '/api/webhooks/syncpay'
     | '/api/webhooks/whatsapp-status'
+    | '/api/whatsapp/servidor'
     | '/_app/admin/'
     | '/_app/inventory/'
     | '/affiliates/dashboard/'
@@ -1477,6 +1489,7 @@ export interface RootRouteChildren {
   ApiWebhooksInfinitypayRoute: typeof ApiWebhooksInfinitypayRoute
   ApiWebhooksSyncpayRoute: typeof ApiWebhooksSyncpayRoute
   ApiWebhooksWhatsappStatusRoute: typeof ApiWebhooksWhatsappStatusRoute
+  ApiWhatsappServidorRoute: typeof ApiWhatsappServidorRoute
   ApiFlydeliveryPagamentosConciliarRoute: typeof ApiFlydeliveryPagamentosConciliarRoute
   ApiFlydeliveryPagamentosPixRoute: typeof ApiFlydeliveryPagamentosPixRoute
   ApiPizzeriasIdAddressRoute: typeof ApiPizzeriasIdAddressRoute
@@ -2168,6 +2181,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksWhatsappStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/whatsapp/servidor': {
+      id: '/api/whatsapp/servidor'
+      path: '/api/whatsapp/servidor'
+      fullPath: '/api/whatsapp/servidor'
+      preLoaderRoute: typeof ApiWhatsappServidorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/admin/affiliates/': {
       id: '/_app/admin/affiliates/'
       path: '/'
@@ -2561,6 +2581,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiWebhooksInfinitypayRoute: ApiWebhooksInfinitypayRoute,
   ApiWebhooksSyncpayRoute: ApiWebhooksSyncpayRoute,
   ApiWebhooksWhatsappStatusRoute: ApiWebhooksWhatsappStatusRoute,
+  ApiWhatsappServidorRoute: ApiWhatsappServidorRoute,
   ApiFlydeliveryPagamentosConciliarRoute:
     ApiFlydeliveryPagamentosConciliarRoute,
   ApiFlydeliveryPagamentosPixRoute: ApiFlydeliveryPagamentosPixRoute,

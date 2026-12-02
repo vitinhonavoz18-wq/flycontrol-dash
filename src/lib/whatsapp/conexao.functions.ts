@@ -4,13 +4,14 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertOwnsTenant } from "@/lib/server/plan-guard";
 import {
   configUazapi,
-  criarInstancia,
   conectarInstancia,
   statusInstancia,
   desconectarInstancia,
   configurarWebhook,
   traduzirStatusInstancia,
+  tokenNaoReconhecido,
 } from "./uazapi";
+import { prepararAparelhoDaLoja } from "./provisionar.server";
 
 /* As tabelas envolvidas ainda não constam do arquivo de tipos gerado. */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -121,6 +122,27 @@ export const estadoConexaoWhatsApp = createServerFn({ method: "POST" })
 
     const r = await statusInstancia(token);
 
+    // O token guardado é de OUTRO servidor (troca de servidor da UAZAPI). Não
+    // é falha passageira: o aparelho precisa ser ligado de novo. A tela mostra
+    // o botão de conectar, que providencia o aparelho novo sozinho.
+    if (tokenNaoReconhecido(r)) {
+      await gravarFicha(tenantId, {
+        status: "disconnected",
+        webhook_configured_at: null,
+        status_message: "Precisa conectar de novo (troca de servidor do WhatsApp).",
+      });
+      return {
+        configurado: true,
+        status: "disconnected",
+        telefone: (ficha?.phone_e164 as string | undefined) ?? null,
+        nomePerfil: null,
+        avisoWebhook: false,
+        ultimaVerificacao: new Date().toISOString(),
+        mensagem:
+          "Atualizamos o servidor do WhatsApp. Clique em conectar e leia o QR Code de novo — suas conversas e clientes continuam aqui.",
+      };
+    }
+
     if (!r.ok) {
       return {
         configurado: true,
@@ -211,54 +233,30 @@ export const iniciarConexaoWhatsApp = createServerFn({ method: "POST" })
       throw new Error("A integração com o WhatsApp ainda não foi configurada neste ambiente.");
     }
 
-    let { ficha, token } = await fichaDoAparelho(tenantId);
+    const { token: guardado } = await fichaDoAparelho(tenantId);
 
-    // 1. O aparelho existe?
-    if (!token) {
-      const { data: loja } = await db("pizzerias")
-        .select("name, slug")
-        .eq("id", tenantId)
-        .maybeSingle();
-      const nome = `flycontrol-${(loja?.slug || tenantId).toString().slice(0, 40)}`;
+    // 1. O aparelho existe NESTE servidor? Se não existe (loja nova) ou se o
+    //    token guardado é de um servidor antigo, providencia um — sem
+    //    duplicar, e já com o aviso de mensagem apontado.
+    const preparo = await prepararAparelhoDaLoja(tenantId, guardado);
+    if (!preparo.ok) throw new Error(preparo.erro);
+    const token = preparo.token;
 
-      const criada = await criarInstancia(nome, tenantId);
-      if (!criada.ok) throw new Error(criada.erro);
-
-      const novoToken = criada.dados.token ?? criada.dados.instance?.token;
-      if (!novoToken) throw new Error("O WhatsApp não devolveu a credencial do aparelho.");
-
-      await db("whatsapp_instance_secrets").upsert(
-        {
-          tenant_id: tenantId,
-          provider: PROVEDOR,
-          instance_token: novoToken,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "tenant_id,provider" },
-      );
-
-      await gravarFicha(tenantId, {
-        external_instance_id: criada.dados.instance?.id ?? null,
-        instance_name: nome,
-        status: "disconnected",
-      });
-
-      token = novoToken;
-      ficha = { ...(ficha ?? {}), instance_name: nome };
-    }
-
-    // 2. Para onde vão as mensagens que chegarem.
-    const url = await enderecoDoFluxo(tenantId);
-    let avisoSemFluxo = false;
-    if (url) {
-      const w = await configurarWebhook(token, url);
-      if (w.ok) {
-        await gravarFicha(tenantId, { webhook_configured_at: new Date().toISOString() });
+    // 2. Para onde vão as mensagens que chegarem. (Quem acabou de ganhar
+    //    aparelho novo já teve o aviso apontado no preparo.)
+    let avisoSemFluxo = preparo.semFluxo;
+    if (!preparo.trocouDeServidor) {
+      const url = await enderecoDoFluxo(tenantId);
+      if (url) {
+        const w = await configurarWebhook(token, url);
+        if (w.ok) {
+          await gravarFicha(tenantId, { webhook_configured_at: new Date().toISOString() });
+        }
+      } else {
+        // Sem endereço cadastrado, a conexão ainda vale a pena (o Marketing usa
+        // o mesmo aparelho), mas o Chat fica mudo. A tela precisa dizer isso.
+        avisoSemFluxo = true;
       }
-    } else {
-      // Sem endereço cadastrado, a conexão ainda vale a pena (o Marketing usa
-      // o mesmo aparelho), mas o Chat fica mudo. A tela precisa dizer isso.
-      avisoSemFluxo = true;
     }
 
     // 3. O QR Code.
