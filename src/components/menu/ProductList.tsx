@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { outraLinhaPrecisaDoItem } from "@/lib/menu/itemCompartilhado";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -352,19 +353,44 @@ export function ProductList({
     }
   }
 
+  /**
+   * Outra linha do painel usa o MESMO item do site e ainda precisa dele no ar?
+   * Então esconder/excluir só esta linha NÃO pode esconder/excluir o item no
+   * site (ver `lib/menu/itemCompartilhado`). Na dúvida (falha ao consultar),
+   * não mexe no site: o pior caso é o site ficar como estava, nunca o produto
+   * sumir do cardápio do cliente.
+   */
+  async function itemDoSiteEmUsoPorOutraLinha(prod: any): Promise<boolean> {
+    if (!prod.external_id) return false;
+    const { data, error } = await supabase
+      .from("menu_products")
+      .select("id, external_id, active, available")
+      .eq("pizzeria_id", pizzeriaId);
+    if (error) return true;
+    return outraLinhaPrecisaDoItem(prod, data ?? []);
+  }
+
   async function toggleStatus(prod: any, field: "active" | "available") {
     const newValue = !prod[field];
 
     const isDrink = prod.product_type === "beverage";
     const visible = newValue && (field === "active" ? prod.available !== false : prod.active !== false);
+    // Escondendo uma linha cujo item do site é usado por outra linha ainda no
+    // ar: só o painel muda; o site continua mostrando o produto.
+    const poupaSite = !visible && (await itemDoSiteEmUsoPorOutraLinha(prod));
     const publishDrink = isDrink && !prod.external_id && visible;
     let externalId = prod.external_id;
-    if (isDrink && (externalId || publishDrink) && (!pizzeriaSlug || !pizzeriaApiKey || !syncEndpoint)) {
+    if (
+      !poupaSite &&
+      isDrink &&
+      (externalId || publishDrink) &&
+      (!pizzeriaSlug || !pizzeriaApiKey || !syncEndpoint)
+    ) {
       toast.error("Conecte o site da loja para atualizar a bebida.");
       return;
     }
 
-    if (pizzeriaSlug && pizzeriaApiKey && (externalId || publishDrink)) {
+    if (!poupaSite && pizzeriaSlug && pizzeriaApiKey && (externalId || publishDrink)) {
       const syncResult = await syncToExternal({
         type: prod.product_type,
         action: publishDrink ? "create" : "status",
@@ -427,7 +453,11 @@ export function ProductList({
   async function handleDelete(prod: any) {
     if (!confirm("Tem certeza que deseja excluir este produto?")) return;
 
-    if (pizzeriaSlug && pizzeriaApiKey && prod.external_id) {
+    // Excluir a cópia repetida não pode excluir o item do site que outra
+    // linha ainda usa.
+    const poupaSite = await itemDoSiteEmUsoPorOutraLinha(prod);
+
+    if (!poupaSite && pizzeriaSlug && pizzeriaApiKey && prod.external_id) {
       const syncResult = await syncToExternal({
         type: prod.product_type,
         action: "delete",
