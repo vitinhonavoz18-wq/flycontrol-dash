@@ -132,6 +132,17 @@ describe("o navegador nunca decide a indicação", () => {
     );
     expect(depoisDaLoja).not.toMatch(/return \{/);
     expect(depoisDaLoja.match(/return await concluir\(/g)?.length).toBe(5);
+    // A indicação é ligada uma vez só por cadastro, e no Premium antes do
+    // link de pagamento (o desconto de indicação depende dela).
+    expect(depoisDaLoja).toMatch(/if \(indicacaoLigada\) return;/);
+    expect(
+      depoisDaLoja.indexOf("await ligarIndicacao();\n      const precoCheioCents"),
+    ).toBeGreaterThan(-1);
+    expect(
+      depoisDaLoja.indexOf("await ligarIndicacao();\n      const precoCheioCents"),
+    ).toBeLessThan(
+      depoisDaLoja.lastIndexOf("createCheckoutIntent(planCode, companyId, subscriptionId"),
+    );
   });
 });
 

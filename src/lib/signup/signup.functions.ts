@@ -513,12 +513,21 @@ export const createAccount = createServerFn({ method: "POST" })
        * apagar logo em seguida gastaria a ficha à toa, e a pessoa perderia a
        * indicação ao tentar de novo. Nunca derruba o cadastro.
        */
-      const concluir = async <T>(resultado: T): Promise<T> => {
+      let indicacaoLigada = false;
+      const ligarIndicacao = async () => {
+        // Uma vez só por cadastro: o Premium liga antes de montar o link de
+        // pagamento (por causa do desconto de indicação) e depois passa pelo
+        // `concluir` como todas as outras saídas.
+        if (indicacaoLigada) return;
+        indicacaoLigada = true;
         await converterIndicacaoDoCadastro({
           companyId: lojaCriada,
           ownerUserId: userId,
           ownerEmail: email,
         });
+      };
+      const concluir = async <T>(resultado: T): Promise<T> => {
+        await ligarIndicacao();
         return resultado;
       };
 
@@ -728,18 +737,14 @@ export const createAccount = createServerFn({ method: "POST" })
       // de pagamento, para o desconto de indicação (quando ligado) já sair no
       // valor do link. Daqui para frente nada desfaz o cadastro: se o link não
       // puder ser criado, a loja fica "aguardando ativação" com a equipe.
-      await converterIndicacaoDoCadastro({
-        companyId: lojaCriada,
-        ownerUserId: userId,
-        ownerEmail: email,
-      });
+      await ligarIndicacao();
       const precoCheioCents = Number(
         (priceVersion as { monthly_fee_cents?: number }).monthly_fee_cents,
       );
       // Nasce desligado: com a chave desligada o banco responde 0.
       const descontoBps = await descontoDeIndicacaoDoBanco(db, companyId, planCode);
       const descontoCents = descontoDeIndicacaoCents(precoCheioCents, descontoBps);
-      return {
+      return await concluir({
         companyId,
         companyName: company.name,
         planCode,
@@ -752,7 +757,7 @@ export const createAccount = createServerFn({ method: "POST" })
         }),
         trial: null,
         trialDenied: TRIAL_DENIAL_MESSAGES[trial.reason],
-      };
+      });
     } catch (err) {
       // Erro já tratado acima relança com mensagem própria; qualquer outro
       // ainda precisa desfazer o que foi criado.
