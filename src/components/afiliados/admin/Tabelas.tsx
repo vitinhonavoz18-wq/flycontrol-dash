@@ -27,6 +27,8 @@ import {
   type SaqueAdmin,
 } from "@/lib/afiliados/admin";
 import { NOME_DO_EVENTO, linkDoWhatsApp, resumoDoEvento } from "@/lib/afiliados/adminRotulos";
+import { linkDasBoasVindas } from "@/lib/afiliados/boasVindas";
+import { mensagemDeRepassePago } from "@/lib/afiliados/rotinaDeRepasse";
 import type { SituacaoDaComissao, SituacaoDaLoja, SituacaoDoSaque } from "@/lib/afiliados/portal";
 import {
   SITUACAO_DA_COMISSAO,
@@ -388,15 +390,39 @@ export function TabelaDeSaques({
   const Contato = ({ s }: { s: SaqueAdmin }) => {
     if (!s.telefone) return <p className="text-xs text-muted-foreground">Sem celular</p>;
     const zap = linkDoWhatsApp(s.telefone);
+    const avisoDePago =
+      s.situacao === "paid"
+        ? linkDasBoasVindas(
+            s.telefone,
+            mensagemDeRepassePago({
+              nome: s.afiliado,
+              valorCents: s.valor_cents,
+              referencia: s.referencia,
+            }),
+          )
+        : null;
     return zap ? (
-      <a
-        href={zap}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline"
-      >
-        <MessageCircle className="h-3.5 w-3.5 shrink-0" /> {formatPhone(s.telefone)}
-      </a>
+      <div className="space-y-1">
+        <a
+          href={zap}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-primary hover:underline"
+        >
+          <MessageCircle className="h-3.5 w-3.5 shrink-0" /> {formatPhone(s.telefone)}
+        </a>
+        {avisoDePago ? (
+          <a
+            href={avisoDePago}
+            target="_blank"
+            rel="noreferrer"
+            data-testid="avisar-repasse-pago"
+            className="block whitespace-nowrap text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Avisar no WhatsApp que o Pix foi feito
+          </a>
+        ) : null}
+      </div>
     ) : (
       <p className="text-xs">{s.telefone}</p>
     );

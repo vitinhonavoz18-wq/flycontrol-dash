@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { FilaDeAprovacao } from "@/components/afiliados/admin/FilaDeAprovacao";
+import { AvisoDaVespera } from "@/components/afiliados/admin/RoteiroDoRepasse";
 import { GraficosAdmin } from "@/components/afiliados/admin/GraficosAdmin";
 import { Carregando, Erro, Kpi } from "@/components/afiliados/admin/PecasAdmin";
 import { useResumoAdmin } from "@/lib/afiliados/admin";
@@ -81,6 +82,7 @@ function VisaoGeralAdmin() {
         ) : null}
       </div>
 
+      <AvisoDaVespera resumo={r} />
       <FilaDeAprovacao total={r.afiliados_pendentes} />
 
       <section

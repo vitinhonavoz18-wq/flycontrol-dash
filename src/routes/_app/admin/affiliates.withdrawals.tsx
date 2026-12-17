@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmarAcao, SeletorAdmin } from "@/components/afiliados/admin/PecasAdmin";
 import { TabelaDeSaques } from "@/components/afiliados/admin/Tabelas";
+import { AvisoDaVespera, RoteiroDoRepasse } from "@/components/afiliados/admin/RoteiroDoRepasse";
+import { textoDaPrevisao } from "@/lib/afiliados/rotinaDeRepasse";
 import {
   CHAVE_ADMIN,
   gerarRepassesAgora,
@@ -41,9 +43,11 @@ function RepassesAdmin() {
   const dias = resumo.data?.dias_de_repasse;
   const proximo = proximoRepasse(dias);
   const semPix = resumo.data?.com_saldo_sem_pix ?? 0;
+  const previsao = textoDaPrevisao(resumo.data?.previsao_repasse);
 
   return (
     <div className="space-y-4">
+      <AvisoDaVespera resumo={resumo.data} />
       <Card>
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
@@ -52,20 +56,25 @@ function RepassesAdmin() {
               Próximo repasse automático:{" "}
               <span data-testid="proximo-repasse-admin">{proximo ? dataCurta(proximo) : "—"}</span>
             </p>
+            {previsao ? (
+              <p className="text-sm" data-testid="previsao-repasse-admin">
+                Previsão: {previsao}
+              </p>
+            ) : null}
             <p className="text-xs text-muted-foreground">
               {listaDeDias(dias)
-                ? `Todo dia ${listaDeDias(dias)}, às 4h, o sistema separa o saldo disponível de cada afiliado ativo com Pix e saldo acima do mínimo. `
+                ? `Todo dia ${listaDeDias(dias)}, às 4h, o sistema separa o saldo disponível de cada consultor ativo com Pix e saldo acima do mínimo. `
                 : ""}
-              Depois é com a equipe: conferir, fazer o Pix no banco, avisar o afiliado e marcar como
-              pago.
+              Depois é com a equipe: conferir, fazer o Pix no banco, marcar como pago e avisar o
+              consultor.
             </p>
             {semPix > 0 ? (
               <p className="flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
                 <AlertTriangle className="h-3.5 w-3.5" /> {semPix}{" "}
-                {semPix === 1 ? "afiliado tem" : "afiliados têm"} saldo mas não cadastrou chave Pix
-                — fica fora do repasse até cadastrar.{" "}
+                {semPix === 1 ? "consultor tem" : "consultores têm"} saldo mas não cadastrou chave
+                Pix — fica fora do repasse até cadastrar.{" "}
                 <Link to="/admin/affiliates/partners" className="underline">
-                  Ver afiliados
+                  Ver consultores
                 </Link>
               </p>
             ) : null}
@@ -75,6 +84,8 @@ function RepassesAdmin() {
           </Button>
         </CardContent>
       </Card>
+
+      {resumo.data ? <RoteiroDoRepasse resumo={resumo.data} aoFiltrar={setStatus} /> : null}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">

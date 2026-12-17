@@ -204,3 +204,105 @@ $$;
 
 revoke all on function public.afiliado_desconto_premium(uuid, text) from public, anon, authenticated;
 grant execute on function public.afiliado_desconto_premium(uuid, text) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- 4. Rotina do dia de repasse: previsão do próximo repasse no resumo do admin.
+--    Mesma regra do afiliado_gerar_repasses: consultor ativo, com chave Pix,
+--    sem repasse em aberto e com saldo (disponível + pendente que libera até
+--    o próximo repasse) no mínimo. Só leitura; nada muda no dinheiro.
+-- ---------------------------------------------------------------------------
+create or replace function public.afiliado_admin_resumo()
+returns jsonb
+language plpgsql
+stable security definer
+set search_path to 'public'
+as $function$
+declare
+v jsonb;
+v_minimo bigint;
+v_dias integer[];
+v_hoje date;
+v_proximo timestamptz;
+v_previsao jsonb;
+begin
+perform public.afiliado_exigir_admin();
+select minimum_withdrawal_cents, payout_days into v_minimo, v_dias
+from public.affiliate_settings where id;
+
+-- Próximo repasse: dia da lista, às 4h de Brasília (quando o job roda).
+v_hoje := (now() at time zone 'America/Sao_Paulo')::date;
+select min(t) into v_proximo
+from (
+  select ((m + (d - 1)) + time '04:00') at time zone 'America/Sao_Paulo' as t
+  from unnest(coalesce(v_dias, '{}'::integer[])) d,
+       (values (date_trunc('month', v_hoje)::date),
+               ((date_trunc('month', v_hoje) + interval '1 month')::date)) mm(m)
+  where d between 1 and 28
+) x
+where t > now();
+
+with saldo as (
+  select a.id,
+         coalesce(trim(a.pix_key), '') <> '' as tem_pix,
+         exists (select 1 from public.affiliate_withdrawals w
+                 where w.affiliate_id = a.id and w.status in ('requested', 'approved')) as em_aberto,
+         (select coalesce(sum(c.commission_amount_cents), 0)
+          from public.affiliate_commissions c
+          where c.affiliate_id = a.id
+            and (c.status = 'available'
+                 or (c.status = 'pending' and v_proximo is not null
+                     and coalesce(c.available_at, now()) <= v_proximo))) as cents
+  from public.affiliates a
+  where a.status = 'active'
+)
+select jsonb_build_object(
+  'data', v_proximo,
+  'consultores', count(*) filter (where tem_pix and not em_aberto and cents >= v_minimo),
+  'valor_cents', coalesce(sum(cents) filter (where tem_pix and not em_aberto and cents >= v_minimo), 0),
+  'abaixo_do_minimo', count(*) filter (where tem_pix and not em_aberto and cents > 0 and cents < v_minimo),
+  'com_repasse_em_aberto', count(*) filter (where em_aberto and cents > 0)
+) into v_previsao
+from saldo;
+
+select jsonb_build_object(
+'afiliados_ativos', (select count(*) from public.affiliates where status = 'active'),
+'afiliados_pendentes', (select count(*) from public.affiliates where status = 'pending'),
+'afiliados_suspensos', (select count(*) from public.affiliates where status = 'suspended'),
+'afiliados_bloqueados', (select count(*) from public.affiliates where status = 'blocked'),
+'clientes_indicados', (select count(*) from public.affiliate_referrals),
+'clientes_ativos', (
+select count(*) from public.affiliate_referrals r
+left join public.pizzerias p on p.id = r.establishment_id
+where public.afiliado_situacao_da_loja(r.status, p.status, p.is_active, p.subscription_status) = 'ATIVO'),
+'receita_gerada_cents', (
+select coalesce(sum(c.eligible_amount_cents), 0) from public.affiliate_commissions c
+where c.kind = 'commission' and c.status not in ('reversed', 'cancelled')
+and not exists (select 1 from public.affiliate_commissions a where a.reverses_commission_id = c.id)),
+'comissoes_pendentes_cents', (
+select coalesce(sum(commission_amount_cents), 0) from public.affiliate_commissions where status = 'pending'),
+'comissoes_disponiveis_cents', (
+select coalesce(sum(commission_amount_cents), 0) from public.affiliate_commissions where status = 'available'),
+'comissoes_solicitadas_cents', (
+select coalesce(sum(commission_amount_cents), 0) from public.affiliate_commissions where status = 'requested'),
+'comissoes_pagas_cents', (
+select coalesce(sum(commission_amount_cents), 0) from public.affiliate_commissions where status = 'paid'),
+'saques_em_analise', (select count(*) from public.affiliate_withdrawals where status = 'requested'),
+'saques_em_analise_cents', (
+select coalesce(sum(amount_cents), 0) from public.affiliate_withdrawals where status = 'requested'),
+'saques_a_pagar', (select count(*) from public.affiliate_withdrawals where status = 'approved'),
+'saques_a_pagar_cents', (
+select coalesce(sum(amount_cents), 0) from public.affiliate_withdrawals where status = 'approved'),
+'alertas_30_dias', (
+select count(*) from public.affiliate_events
+where event_type = 'SUSPICIOUS_ACTIVITY' and created_at > now() - interval '30 days'),
+'com_saldo_sem_pix', (
+select count(*) from public.affiliates a
+where a.status = 'active' and coalesce(trim(a.pix_key), '') = ''
+and (select coalesce(sum(c.commission_amount_cents), 0) from public.affiliate_commissions c
+where c.affiliate_id = a.id and c.status in ('pending', 'available')) >= v_minimo),
+'dias_de_repasse', to_jsonb(v_dias),
+'previsao_repasse', v_previsao
+) into v;
+return v;
+end;
+$function$;

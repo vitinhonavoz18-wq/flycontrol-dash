@@ -54,6 +54,17 @@ export type ResumoAdmin = {
   /** Parceiros ativos com saldo para repasse e SEM chave Pix — ficam de fora. */
   com_saldo_sem_pix: number;
   dias_de_repasse: number[];
+  /** Previsão do próximo repasse automático (ausente em bancos antigos). */
+  previsao_repasse?: PrevisaoDeRepasse | null;
+};
+
+export type PrevisaoDeRepasse = {
+  /** Quando o próximo repasse será montado (ISO), ou nulo sem dias configurados. */
+  data?: string | null;
+  consultores: number;
+  valor_cents: number;
+  abaixo_do_minimo: number;
+  com_repasse_em_aberto: number;
 };
 
 export type SerieAdmin = {
