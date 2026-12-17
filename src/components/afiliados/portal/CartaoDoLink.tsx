@@ -63,7 +63,7 @@ export function CartaoDoLink({ codigo }: { codigo: string }) {
   const link = linkDoAfiliado(codigo);
   return (
     <section
-      aria-label="Seu link de afiliado"
+      aria-label="Seu link de consultor"
       className="relative overflow-hidden rounded-[24px] border border-[#ff5a00]/35 bg-[#0a0a0a] p-5 shadow-[0_0_80px_-30px_rgba(255,90,0,0.6)] sm:p-7"
     >
       <div
@@ -72,7 +72,7 @@ export function CartaoDoLink({ codigo }: { codigo: string }) {
       />
       <div className="relative">
         <span className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#ff8a3d]">
-          <Link2 className="size-4" /> Seu link de afiliado
+          <Link2 className="size-4" /> Seu link de consultor
         </span>
         <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <p

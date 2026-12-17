@@ -40,6 +40,17 @@ export const SITUACAO_DA_LOJA: Record<
   },
 };
 
+/**
+ * Só no extrato de uma loja: a equipe passou a loja para outro consultor.
+ * As comissões já geradas continuam de quem as gerou.
+ */
+export const LOJA_TRANSFERIDA = {
+  rotulo: "Transferida",
+  tom: "cinza" as Tom,
+  explica:
+    "A equipe passou esta loja para outro consultor. O que ela gerou até a troca continua seu.",
+};
+
 export const SITUACAO_DA_COMISSAO: Record<SituacaoDaComissao, { rotulo: string; tom: Tom }> = {
   pending: { rotulo: "Pendente", tom: "laranja" },
   available: { rotulo: "A receber", tom: "verde" },

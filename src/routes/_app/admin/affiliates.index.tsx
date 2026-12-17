@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { FilaDeAprovacao } from "@/components/afiliados/admin/FilaDeAprovacao";
+import { FunilDoPrograma } from "@/components/afiliados/admin/FunilDoPrograma";
 import { AvisoDaVespera } from "@/components/afiliados/admin/RoteiroDoRepasse";
 import { GraficosAdmin } from "@/components/afiliados/admin/GraficosAdmin";
 import { Carregando, Erro, Kpi } from "@/components/afiliados/admin/PecasAdmin";
@@ -48,8 +49,8 @@ function VisaoGeralAdmin() {
           >
             <AlertTriangle className="h-4 w-4" /> {r.com_saldo_sem_pix}{" "}
             {r.com_saldo_sem_pix === 1
-              ? "afiliado com saldo e sem chave Pix"
-              : "afiliados com saldo e sem chave Pix"}{" "}
+              ? "consultor com saldo e sem chave Pix"
+              : "consultores com saldo e sem chave Pix"}{" "}
             (fica fora do repasse)
           </Link>
         ) : null}
@@ -89,9 +90,9 @@ function VisaoGeralAdmin() {
         aria-label="Números do programa"
         className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5"
       >
-        <Kpi rotulo="Afiliados ativos" valor={r.afiliados_ativos} icone={UserCheck} />
+        <Kpi rotulo="Consultores ativos" valor={r.afiliados_ativos} icone={UserCheck} />
         <Kpi
-          rotulo="Afiliados pendentes"
+          rotulo="Consultores pendentes"
           valor={r.afiliados_pendentes}
           icone={UserPlus}
           destaque={r.afiliados_pendentes > 0}
@@ -99,7 +100,7 @@ function VisaoGeralAdmin() {
         <Kpi rotulo="Clientes indicados" valor={r.clientes_indicados} icone={Store} />
         <Kpi rotulo="Clientes ativos indicados" valor={r.clientes_ativos} icone={CheckCircle2} />
         <Kpi
-          rotulo="Receita gerada por afiliados"
+          rotulo="Receita gerada por consultores"
           valor={reais(r.receita_gerada_cents)}
           icone={TrendingUp}
         />
@@ -138,6 +139,8 @@ function VisaoGeralAdmin() {
           destaque={r.saques_a_pagar > 0}
         />
       </section>
+
+      <FunilDoPrograma />
 
       <GraficosAdmin />
     </div>

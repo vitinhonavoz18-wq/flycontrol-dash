@@ -20,28 +20,28 @@ const TEXTOS: Record<
     icone: <Clock3 className="size-6" />,
     titulo: "Seu cadastro está em análise.",
     texto:
-      "A equipe FlyDelivery confere cada parceiro antes de liberar o link. Assim que for aprovado, seu link e seu painel aparecem aqui. Enquanto isso, você já pode deixar sua chave Pix cadastrada.",
+      "A equipe FlyDelivery confere cada consultor antes de liberar o link. Assim que for aprovado, seu link e seu painel aparecem aqui. Enquanto isso, você já pode deixar sua chave Pix cadastrada.",
     podeAjustar: true,
   },
   suspended: {
     icone: <PauseCircle className="size-6" />,
-    titulo: "Sua conta de parceiro está suspensa.",
+    titulo: "Sua conta de consultor está suspensa.",
     texto:
       "Enquanto a suspensão durar, seu link não registra novas indicações, você não gera comissão e não recebe repasse. Fale com a gente para entender o motivo.",
     podeAjustar: true,
   },
   blocked: {
     icone: <Ban className="size-6" />,
-    titulo: "Sua conta de parceiro está bloqueada.",
+    titulo: "Sua conta de consultor está bloqueada.",
     texto:
-      "O acesso ao painel de parceiro foi encerrado. Se acha que é um engano, fale com a equipe FlyDelivery.",
+      "O acesso ao portal do consultor foi encerrado. Se acha que é um engano, fale com a equipe FlyDelivery.",
     podeAjustar: false,
   },
   sem_cadastro: {
     icone: <UserPlus className="size-6" />,
-    titulo: "Esta conta ainda não é parceira.",
+    titulo: "Esta conta ainda não é de consultor.",
     texto:
-      "Você entrou com uma conta do FlyDelivery que não tem cadastro de parceiro. Leva um minuto para criar.",
+      "Você entrou com uma conta do FlyDelivery que não tem cadastro de consultor. Leva um minuto para criar.",
     podeAjustar: false,
   },
 };
@@ -82,7 +82,7 @@ export function EstadoDaConta({
                 to="/affiliates/register"
                 className="inline-flex h-12 items-center justify-center rounded-full bg-[#ff5a00] px-6 text-sm font-semibold text-white hover:bg-[#ff7a2b]"
               >
-                Quero ser parceiro
+                Quero ser consultor
               </Link>
             ) : null}
             {t.podeAjustar ? (

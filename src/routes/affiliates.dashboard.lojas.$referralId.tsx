@@ -10,7 +10,11 @@ import {
   Vazio,
 } from "@/components/afiliados/portal/Pecas";
 import { useExtratoDaLoja } from "@/lib/afiliados/portal";
-import { SITUACAO_DA_COMISSAO, SITUACAO_DA_LOJA } from "@/lib/afiliados/situacoes";
+import {
+  LOJA_TRANSFERIDA,
+  SITUACAO_DA_COMISSAO,
+  SITUACAO_DA_LOJA,
+} from "@/lib/afiliados/situacoes";
 import { dataCurta, mensagemDeErro, porcentagemDeBps, reais } from "@/lib/afiliados/validacao";
 
 export const Route = createFileRoute("/affiliates/dashboard/lojas/$referralId")({
@@ -53,7 +57,10 @@ function ExtratoDaLoja() {
   }
 
   const e = consulta.data;
-  const situacaoDaLoja = SITUACAO_DA_LOJA[e.situacao] ?? SITUACAO_DA_LOJA.CADASTRADO;
+  const situacaoDaLoja =
+    e.situacao === "TRANSFERIDA"
+      ? LOJA_TRANSFERIDA
+      : (SITUACAO_DA_LOJA[e.situacao] ?? SITUACAO_DA_LOJA.CADASTRADO);
 
   return (
     <div className="space-y-5">

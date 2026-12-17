@@ -163,7 +163,7 @@ describe("auditoria legível", () => {
     expect(
       lembreteDeRepasses({ ...nada, saques_em_analise: 2, saques_em_analise_cents: 150000 }),
     ).toEqual({
-      titulo: "Repasses de afiliados esperando você",
+      titulo: "Repasses de consultores esperando você",
       detalhe: "2 para conferir (R$ 1.500,00)",
     });
     expect(

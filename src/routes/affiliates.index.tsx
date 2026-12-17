@@ -1,6 +1,6 @@
 import { ConnectflySignature } from "@/components/landing/ConnectflySignature";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Link2, Repeat, Wallet } from "lucide-react";
+import { ArrowRight, Link2, MessageCircle, Repeat, Smartphone, Wallet } from "lucide-react";
 import { TopoPublico } from "@/components/afiliados/portal/Casca";
 import { useAuth } from "@/lib/auth";
 import { useRegrasPublicas } from "@/lib/afiliados/portal";
@@ -51,20 +51,24 @@ function Apresentacao() {
 
       <main className="mx-auto w-full max-w-6xl px-4 pb-20 sm:px-6">
         <section className="pt-8 sm:pt-16">
-          <span className="fly-label text-[#ff8a3d]">Programa de parceiros</span>
+          <span className="fly-label text-[#ff8a3d]">Programa de consultores</span>
           <h1 className="fly-headline mt-4 max-w-4xl">
-            Indique o FlyDelivery.
+            Seja consultor FlyDelivery.
             <br />
-            <span className="text-white/45">Ganhe todo mês.</span>
+            <span className="text-white/45">Comissão sobre cada mensalidade paga.</span>
           </h1>
           <p className="fly-body mt-6 max-w-xl text-white/60">
-            Você indica restaurantes, eles usam o FlyDelivery, e você recebe{" "}
+            Você apresenta o FlyDelivery a restaurantes. Cada loja que entra pelo seu link gera{" "}
             {comissao ? (
-              <strong className="font-semibold text-white">{comissao} recorrente</strong>
+              <strong className="font-semibold text-white">{comissao} de comissão</strong>
             ) : (
-              "comissão recorrente"
+              "comissão"
             )}{" "}
-            sobre o que cada cliente paga — enquanto ele continuar pagando.
+            sobre o que ela paga, todo mês em que continuar ativa e pagando.
+          </p>
+          <p className="mt-3 max-w-xl text-xs leading-relaxed text-white/40">
+            Não existe ganho fixo nem garantido: você recebe uma parte do que as lojas indicadas
+            efetivamente pagam. Sem loja pagando, não há comissão.
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -77,14 +81,14 @@ function Apresentacao() {
                 to="/affiliates/register"
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#ff5a00] px-6 text-sm font-semibold text-white hover:bg-[#ff7a2b]"
               >
-                Quero ser parceiro <ArrowRight className="size-4" />
+                Quero ser consultor <ArrowRight className="size-4" />
               </Link>
             )}
             <Link
               to="/affiliates/login"
               className="inline-flex h-12 items-center justify-center rounded-full border border-white/15 px-6 text-sm font-medium text-white hover:bg-white/5"
             >
-              Já sou parceiro
+              Já sou consultor
             </Link>
           </div>
         </section>
@@ -94,7 +98,8 @@ function Apresentacao() {
             {
               icone: <Link2 className="size-5" />,
               titulo: "1. Pegue seu link",
-              texto: "Depois do cadastro aprovado, você recebe um link e um código só seus.",
+              texto:
+                "Depois que a equipe aprova o seu cadastro, você recebe um link e um código só seus.",
             },
             {
               icone: <Repeat className="size-5" />,
@@ -123,6 +128,61 @@ function Apresentacao() {
               <p className="mt-1.5 text-sm leading-relaxed text-white/55">{passo.texto}</p>
             </div>
           ))}
+        </section>
+
+        <section
+          id="eu-quero"
+          aria-label="Veio do workshop ou do EU QUERO"
+          className="mt-16 rounded-[24px] border border-[#ff5a00]/25 bg-[#ff5a00]/[0.04] p-5 sm:mt-24 sm:p-8"
+        >
+          <span className="fly-label text-[#ff8a3d]">Workshop Affiliate FlyDelivery</span>
+          <h2 className="fly-subheading mt-3">Comentou “EU QUERO”? Siga por aqui.</h2>
+          <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                icone: <MessageCircle className="size-5" />,
+                titulo: "Comentou “EU QUERO”",
+                texto: "Você recebe no direct o link desta página.",
+              },
+              {
+                icone: <ArrowRight className="size-5" />,
+                titulo: "Faz o cadastro",
+                texto: "Nome, e-mail, celular, senha e o aceite das regras. Leva poucos minutos.",
+              },
+              {
+                icone: <Link2 className="size-5" />,
+                titulo: "A equipe analisa",
+                texto: "Com o cadastro aprovado, você recebe o seu link e o seu código.",
+              },
+              {
+                icone: <Smartphone className="size-5" />,
+                titulo: "Acompanha no celular",
+                texto:
+                  "No app FlyDelivery Consultor você vê cada loja que trouxe e a comissão de cada uma.",
+              },
+            ].map((passo, i) => (
+              <li
+                key={passo.titulo}
+                className="rounded-[18px] border border-white/[0.08] bg-[#080808] p-5"
+              >
+                <span className="grid size-10 place-items-center rounded-full bg-[#ff5a00]/12 text-[#ff8a3d]">
+                  {passo.icone}
+                </span>
+                <h3 className="mt-4 font-medium">
+                  {i + 1}. {passo.titulo}
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-white/55">{passo.texto}</p>
+              </li>
+            ))}
+          </ol>
+          {fechado ? null : (
+            <Link
+              to="/affiliates/register"
+              className="mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#ff5a00] px-6 text-sm font-semibold text-white hover:bg-[#ff7a2b]"
+            >
+              Fazer meu cadastro <ArrowRight className="size-4" />
+            </Link>
+          )}
         </section>
 
         <section

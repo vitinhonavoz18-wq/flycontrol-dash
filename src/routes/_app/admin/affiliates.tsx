@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-r
 import {
   ArrowDownToLine,
   BadgeDollarSign,
+  FileSpreadsheet,
   Handshake,
   LayoutDashboard,
   ScrollText,
@@ -23,10 +24,11 @@ export const Route = createFileRoute("/_app/admin/affiliates")({ component: Afil
  */
 const SECOES = [
   { to: "/admin/affiliates", rotulo: "Visão Geral", icone: LayoutDashboard, exato: true },
-  { to: "/admin/affiliates/partners", rotulo: "Afiliados", icone: Users },
+  { to: "/admin/affiliates/partners", rotulo: "Consultores", icone: Users },
   { to: "/admin/affiliates/referrals", rotulo: "Indicações", icone: Store },
   { to: "/admin/affiliates/commissions", rotulo: "Comissões", icone: BadgeDollarSign },
   { to: "/admin/affiliates/withdrawals", rotulo: "Repasses", icone: ArrowDownToLine },
+  { to: "/admin/affiliates/report", rotulo: "Relatório", icone: FileSpreadsheet },
   { to: "/admin/affiliates/settings", rotulo: "Configurações", icone: Settings },
   { to: "/admin/affiliates/audit", rotulo: "Auditoria", icone: ScrollText },
 ] as const;
@@ -39,10 +41,10 @@ function AfiliadosAdmin() {
       <div className="mb-5">
         <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight md:text-3xl">
           <Handshake className="h-6 w-6 text-primary md:h-7 md:w-7" aria-hidden="true" />
-          Afiliados
+          Consultores FlyDelivery
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Parceiros que indicam o FlyDelivery: aprovação, comissões, repasses e auditoria.
+          Consultores que indicam o FlyDelivery: aprovação, comissões, repasses e auditoria.
         </p>
       </div>
 
@@ -50,7 +52,7 @@ function AfiliadosAdmin() {
           celular em vez de espremer os rótulos. */}
       <nav
         className="-mx-4 mb-6 overflow-x-auto px-4 md:mx-0 md:px-0"
-        aria-label="Seções de afiliados"
+        aria-label="Seções do programa de consultores"
       >
         <div className="flex w-max gap-1 rounded-xl bg-muted/50 p-1">
           {SECOES.map((s) => {

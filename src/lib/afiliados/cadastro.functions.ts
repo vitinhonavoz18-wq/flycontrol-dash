@@ -53,9 +53,9 @@ export type ResultadoDoCadastroDeAfiliado =
 /** O que o banco responde → frase para a pessoa. */
 function mensagemDoBanco(erro: string): string {
   if (/ja_afiliado/.test(erro))
-    return "Esta conta já tem cadastro de parceiro. Entre para ver seu painel.";
+    return "Esta conta já tem cadastro de consultor. Entre para ver seu painel.";
   if (/programa_desligado/.test(erro))
-    return "O programa de parceiros está fechado para novos cadastros no momento.";
+    return "O programa de consultores está fechado para novos cadastros no momento.";
   if (/nome_invalido/.test(erro)) return "Informe seu nome completo.";
   if (/email_invalido/.test(erro)) return "Informe um e-mail válido.";
   if (/telefone_invalido/.test(erro)) return "Informe um celular com DDD.";
@@ -145,7 +145,7 @@ export const cadastrarAfiliado = createServerFn({ method: "POST" })
           ok: false,
           motivo: "email_existente",
           mensagem:
-            "Este e-mail já tem conta no FlyDelivery. Entre com ela para ativar seu cadastro de parceiro.",
+            "Este e-mail já tem conta no FlyDelivery. Entre com ela para ativar seu cadastro de consultor.",
         };
       }
       console.error("[afiliados] falha ao criar login:", erroLogin);

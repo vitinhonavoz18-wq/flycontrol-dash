@@ -117,7 +117,7 @@ function RepassesAdmin() {
           <>
             <p>
               Faz agora o que o sistema faz sozinho nos dias de repasse: separa o saldo disponível
-              de cada afiliado ativo que tem chave Pix e saldo acima do mínimo.
+              de cada consultor ativo que tem chave Pix e saldo acima do mínimo.
             </p>
             <p>
               Use quando o repasse automático não rodou. Não duplica: quem já tem repasse hoje, ou

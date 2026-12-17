@@ -58,7 +58,7 @@ export function regrasDoPrograma(r: RegrasPublicas | null | undefined): string[]
     "Só conta o que a loja de fato pagou. Fatura em aberto, atrasada ou cancelada não gera comissão.",
     "Não existe ganho fixo nem garantido. O valor depende das lojas que você indicar e do que elas pagarem.",
     "Se um pagamento for devolvido à loja (estorno), a comissão daquele pagamento é revertida. Se ela já tinha sido repassada, o valor é descontado dos próximos repasses. Nada é apagado: tudo fica no seu extrato.",
-    `Cada loja fica com um consultor só: vale o primeiro link válido que o dono da loja clicou${prazoDoLink}. Depois disso, a loja não muda de consultor.`,
+    `Cada loja fica com um consultor só: vale o primeiro link válido que o dono da loja clicou${prazoDoLink}. Depois disso, a loja não muda de consultor. A única exceção é uma troca feita pela equipe FlyDelivery, com motivo registrado; o que a loja já gerou continua com quem a trouxe.`,
     "Não vale indicar a si mesmo nem uma loja que você administra.",
   ];
   if (!r || r.aprovacao_manual) {
