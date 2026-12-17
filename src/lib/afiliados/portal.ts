@@ -73,12 +73,43 @@ export type Comissao = {
   id: string;
   data: string;
   loja: string;
+  /** A indicação (loja) desta comissão; ausente em bancos antigos. */
+  indicacao_id?: string | null;
   tipo: "commission" | "adjustment";
   valor_elegivel_cents: number;
   bps: number;
   comissao_cents: number;
   situacao: SituacaoDaComissao;
   libera_em: string | null;
+};
+
+/** O extrato de UMA loja indicada: cada fatura paga e a comissão dela. */
+export type ExtratoDaLoja = {
+  id: string;
+  loja: string;
+  situacao: SituacaoDaLoja;
+  desde: string | null;
+  totais: {
+    pendente_cents: number;
+    a_receber_cents: number;
+    em_repasse_cents: number;
+    paga_cents: number;
+    faturas_pagas: number;
+  };
+  itens: {
+    id: string;
+    data: string;
+    tipo: "commission" | "adjustment";
+    fatura_numero: string | null;
+    fatura_paga_em: string | null;
+    fatura_total_cents: number;
+    valor_elegivel_cents: number;
+    bps: number;
+    comissao_cents: number;
+    situacao: SituacaoDaComissao;
+    libera_em: string | null;
+    paga_em: string | null;
+  }[];
 };
 
 export type SituacaoDoSaque = "requested" | "approved" | "paid" | "rejected";
@@ -132,6 +163,7 @@ const chaves = {
   comissoes: (f: FiltroDeComissoes) => ["afiliado", "comissoes", f] as const,
   saques: (pagina: number) => ["afiliado", "saques", pagina] as const,
   materiais: ["afiliado", "materiais"] as const,
+  extrato: (id: string) => ["afiliado", "extrato", id] as const,
 };
 
 /**
@@ -161,6 +193,15 @@ export function useResumoDoAfiliado() {
     queryKey: chaves.resumo,
     queryFn: () => chamar<ResumoDoAfiliado>("afiliado_meu_resumo"),
     retry: tentarDeNovo,
+  });
+}
+
+export function useExtratoDaLoja(indicacaoId: string) {
+  return useQuery<ExtratoDaLoja, Error>({
+    queryKey: chaves.extrato(indicacaoId),
+    queryFn: () => chamar<ExtratoDaLoja>("afiliado_extrato_da_loja", { p_indicacao: indicacaoId }),
+    retry: (falhas, erro) =>
+      !/indicacao_nao_encontrada/.test(erro.message) && tentarDeNovo(falhas, erro),
   });
 }
 

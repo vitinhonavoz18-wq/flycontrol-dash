@@ -31,8 +31,8 @@ const ITENS_DO_MENU: Item[] = [
   { to: "/affiliates/dashboard", rotulo: "Visão Geral", curto: "Início", icone: LayoutDashboard },
   {
     to: "/affiliates/dashboard/referrals",
-    rotulo: "Indicações",
-    curto: "Indicações",
+    rotulo: "Minhas lojas",
+    curto: "Lojas",
     icone: Users,
   },
   {
@@ -62,7 +62,10 @@ const ITENS_DO_MENU: Item[] = [
 ];
 
 function estaAtivo(caminho: string, to: string) {
-  const limpo = caminho.replace(/\/+$/, "");
+  // O extrato de uma loja (/lojas/...) pertence ao item "Minhas lojas".
+  const limpo = caminho
+    .replace(/\/+$/, "")
+    .replace(/^\/affiliates\/dashboard\/lojas(\/|$)/, "/affiliates/dashboard/referrals$1");
   return to === "/affiliates/dashboard" ? limpo === to : limpo === to || limpo.startsWith(`${to}/`);
 }
 

@@ -42,7 +42,7 @@ export const SITUACAO_DA_LOJA: Record<
 
 export const SITUACAO_DA_COMISSAO: Record<SituacaoDaComissao, { rotulo: string; tom: Tom }> = {
   pending: { rotulo: "Pendente", tom: "laranja" },
-  available: { rotulo: "Disponível", tom: "verde" },
+  available: { rotulo: "A receber", tom: "verde" },
   requested: { rotulo: "No repasse", tom: "azul" },
   paid: { rotulo: "Paga", tom: "cinza" },
   reversed: { rotulo: "Estornada", tom: "vermelho" },

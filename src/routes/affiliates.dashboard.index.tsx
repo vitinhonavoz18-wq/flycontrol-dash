@@ -11,6 +11,11 @@ import {
 } from "lucide-react";
 import { CartaoDoLink } from "@/components/afiliados/portal/CartaoDoLink";
 import { GraficosDoAfiliado } from "@/components/afiliados/portal/Graficos";
+import {
+  BotaoCompartilhar,
+  CartaoDoSaldo,
+  ComissoesRecentes,
+} from "@/components/afiliados/portal/InicioDoConsultor";
 import { InstalarApp } from "@/components/afiliados/portal/InstalarApp";
 import {
   CartaoNumero,
@@ -42,12 +47,20 @@ function VisaoGeral() {
     <div className="space-y-6 sm:space-y-8">
       <TituloDaPagina
         titulo={`Olá, ${primeiroNome}`}
-        texto="Seu desempenho como parceiro FlyDelivery."
+        texto="Seu desempenho como consultor FlyDelivery."
       />
 
       <InstalarApp />
 
-      <CartaoDoLink codigo={perfil.codigo} />
+      {/* O que o consultor quer ver primeiro: quanto tem a receber e quando cai. */}
+      {resumo.data ? <CartaoDoSaldo perfil={perfil} resumo={resumo.data} /> : null}
+
+      <div className="space-y-3">
+        <CartaoDoLink codigo={perfil.codigo} />
+        <BotaoCompartilhar codigo={perfil.codigo} className="lg:hidden" />
+      </div>
+
+      <ComissoesRecentes />
 
       {resumo.isLoading ? (
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -60,7 +73,7 @@ function VisaoGeral() {
       ) : resumo.data ? (
         <section aria-label="Resumo" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <CartaoNumero
-            rotulo="Saldo disponível"
+            rotulo="A receber"
             valor={reais(resumo.data.disponivel_cents)}
             detalhe={
               proximo ? `Entra no repasse de ${dataCurta(proximo)}` : "Entra no próximo repasse"

@@ -255,6 +255,7 @@ export function linkParaExibir(codigo: string): string {
 // ───────────────────────────────────────────────────────────────────────
 
 const MENSAGENS: Record<string, string> = {
+  indicacao_nao_encontrada: "Esta loja não está entre as suas indicações.",
   nao_autenticado: "Sua sessão expirou. Entre novamente.",
   somente_admin: "Acesso restrito a administradores do FlyDelivery.",
   nao_afiliado: "Esta conta ainda não tem cadastro de parceiro.",

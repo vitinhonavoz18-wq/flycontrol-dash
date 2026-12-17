@@ -113,6 +113,7 @@ import { Route as AppAdminAffiliatesCommissionsRouteImport } from './routes/_app
 import { Route as AppAdminAffiliatesReferralsRouteImport } from './routes/_app/admin/affiliates.referrals'
 import { Route as AppAdminAffiliatesSettingsRouteImport } from './routes/_app/admin/affiliates.settings'
 import { Route as AppAdminAffiliatesWithdrawalsRouteImport } from './routes/_app/admin/affiliates.withdrawals'
+import { Route as AffiliatesDashboardLojasReferralIdRouteImport } from './routes/affiliates.dashboard.lojas.$referralId'
 import { Route as ApiCrmOrderNotificationsResultRouteImport } from './routes/api/crm.order-notifications.result'
 import { Route as ApiCrmOutboxResultRouteImport } from './routes/api/crm.outbox.result'
 import { Route as ApiFlydeliveryPagamentosConciliarRouteImport } from './routes/api/flydelivery.pagamentos.conciliar'
@@ -663,6 +664,12 @@ const AppAdminAffiliatesWithdrawalsRoute =
     path: '/withdrawals',
     getParentRoute: () => AppAdminAffiliatesRoute,
   } as any)
+const AffiliatesDashboardLojasReferralIdRoute =
+  AffiliatesDashboardLojasReferralIdRouteImport.update({
+    id: '/lojas/$referralId',
+    path: '/lojas/$referralId',
+    getParentRoute: () => AffiliatesDashboardRoute,
+  } as any)
 const ApiCrmOrderNotificationsResultRoute =
   ApiCrmOrderNotificationsResultRouteImport.update({
     id: '/result',
@@ -839,6 +846,7 @@ export interface FileRoutesByFullPath {
   '/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
   '/api/flydelivery/pagamentos/conciliar': typeof ApiFlydeliveryPagamentosConciliarRoute
@@ -952,6 +960,7 @@ export interface FileRoutesByTo {
   '/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
   '/api/flydelivery/pagamentos/conciliar': typeof ApiFlydeliveryPagamentosConciliarRoute
@@ -1072,6 +1081,7 @@ export interface FileRoutesById {
   '/_app/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
   '/_app/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/_app/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
   '/api/flydelivery/pagamentos/conciliar': typeof ApiFlydeliveryPagamentosConciliarRoute
@@ -1192,6 +1202,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/referrals'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
+    | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
     | '/api/flydelivery/pagamentos/conciliar'
@@ -1305,6 +1316,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/referrals'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
+    | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
     | '/api/flydelivery/pagamentos/conciliar'
@@ -1424,6 +1436,7 @@ export interface FileRouteTypes {
     | '/_app/admin/affiliates/referrals'
     | '/_app/admin/affiliates/settings'
     | '/_app/admin/affiliates/withdrawals'
+    | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
     | '/api/flydelivery/pagamentos/conciliar'
@@ -2230,6 +2243,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAffiliatesWithdrawalsRouteImport
       parentRoute: typeof AppAdminAffiliatesRoute
     }
+    '/affiliates/dashboard/lojas/$referralId': {
+      id: '/affiliates/dashboard/lojas/$referralId'
+      path: '/lojas/$referralId'
+      fullPath: '/affiliates/dashboard/lojas/$referralId'
+      preLoaderRoute: typeof AffiliatesDashboardLojasReferralIdRouteImport
+      parentRoute: typeof AffiliatesDashboardRoute
+    }
     '/api/crm/order-notifications/result': {
       id: '/api/crm/order-notifications/result'
       path: '/result'
@@ -2461,6 +2481,7 @@ interface AffiliatesDashboardRouteChildren {
   AffiliatesDashboardSettingsRoute: typeof AffiliatesDashboardSettingsRoute
   AffiliatesDashboardWithdrawalsRoute: typeof AffiliatesDashboardWithdrawalsRoute
   AffiliatesDashboardIndexRoute: typeof AffiliatesDashboardIndexRoute
+  AffiliatesDashboardLojasReferralIdRoute: typeof AffiliatesDashboardLojasReferralIdRoute
 }
 
 const AffiliatesDashboardRouteChildren: AffiliatesDashboardRouteChildren = {
@@ -2470,6 +2491,8 @@ const AffiliatesDashboardRouteChildren: AffiliatesDashboardRouteChildren = {
   AffiliatesDashboardSettingsRoute: AffiliatesDashboardSettingsRoute,
   AffiliatesDashboardWithdrawalsRoute: AffiliatesDashboardWithdrawalsRoute,
   AffiliatesDashboardIndexRoute: AffiliatesDashboardIndexRoute,
+  AffiliatesDashboardLojasReferralIdRoute:
+    AffiliatesDashboardLojasReferralIdRoute,
 }
 
 const AffiliatesDashboardRouteWithChildren =
