@@ -300,6 +300,27 @@ export function useResumoAdmin() {
   });
 }
 
+export type TipoDeAlerta = "autoindicacao" | "loja_duplicada" | "cliente_antigo";
+
+/** Um sinal de fraude calculado na hora. Ninguém é bloqueado por ele: a equipe decide. */
+export type AlertaDeFraude = {
+  indicacao_id: string;
+  afiliado_id: string;
+  afiliado: string;
+  loja_id: string;
+  loja: string;
+  tipo: TipoDeAlerta;
+  detalhe: string;
+};
+
+export function useAlertasDeFraude() {
+  return useQuery<AlertaDeFraude[], Error>({
+    queryKey: [...CHAVE_ADMIN, "alertas-de-fraude"],
+    queryFn: () => chamar<AlertaDeFraude[]>("afiliado_admin_alertas_de_fraude"),
+    retry: semTentarDeNovo,
+  });
+}
+
 export function useSerieAdmin(dias: PeriodoDoGrafico) {
   return useQuery<SerieAdmin, Error>({
     queryKey: [...CHAVE_ADMIN, "serie", dias],
@@ -488,6 +509,18 @@ export function atribuirIndicacao(lojaId: string, afiliadoId: string, motivo: st
   return chamar<string>("afiliado_admin_atribuir_indicacao", {
     p_establishment_id: lojaId,
     p_affiliate_id: afiliadoId,
+    p_motivo: motivo,
+  });
+}
+
+/**
+ * Exceção à regra "o primeiro fica com a loja". O que a loja já gerou fica
+ * com o consultor anterior; só as faturas pagas depois vão para o novo.
+ */
+export function trocarConsultor(indicacaoId: string, novoAfiliadoId: string, motivo: string) {
+  return chamar<string>("afiliado_admin_trocar_consultor", {
+    p_referral_id: indicacaoId,
+    p_novo_affiliate_id: novoAfiliadoId,
     p_motivo: motivo,
   });
 }

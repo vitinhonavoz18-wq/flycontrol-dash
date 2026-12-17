@@ -46,6 +46,7 @@ import {
 } from "@/lib/afiliados/validacao";
 import { cn } from "@/lib/utils";
 import { InspecaoDeComissao } from "./InspecaoDeComissao";
+import { TrocaDeConsultor, type LojaParaTrocar } from "./TrocaDeConsultor";
 import { Carregando, ConfirmarAcao, Erro, PaginacaoAdmin, SeloAdmin, Vazio } from "./PecasAdmin";
 
 function quando(iso: string | null | undefined) {
@@ -681,6 +682,7 @@ export function TabelaDeIndicacoes({
   }
   const consulta = useIndicacoesAdmin({ busca, situacao, afiliadoId, pagina });
   const [mudar, setMudar] = useState<IndicacaoAdmin | null>(null);
+  const [trocar, setTrocar] = useState<LojaParaTrocar | null>(null);
   const recarregar = useRecarregar();
   const itens = consulta.data?.itens ?? [];
 
@@ -741,7 +743,10 @@ export function TabelaDeIndicacoes({
                       <TableCell className="text-right tabular-nums">
                         {reais(i.comissao_cents)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="whitespace-nowrap text-right">
+                        <Button size="sm" variant="ghost" onClick={() => setTrocar(i)}>
+                          Trocar consultor
+                        </Button>
                         <Button
                           size="sm"
                           variant="ghost"
@@ -781,14 +786,14 @@ export function TabelaDeIndicacoes({
                   {!i.indicacao_ativa ? (
                     <p className="mt-1 text-xs text-destructive">indicação cancelada</p>
                   ) : null}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="mt-2 w-full"
-                    onClick={() => setMudar(i)}
-                  >
-                    {i.indicacao_ativa ? "Cancelar indicação" : "Restaurar indicação"}
-                  </Button>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button size="sm" variant="outline" onClick={() => setTrocar(i)}>
+                      Trocar consultor
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => setMudar(i)}>
+                      {i.indicacao_ativa ? "Cancelar indicação" : "Restaurar indicação"}
+                    </Button>
+                  </div>
                 </li>
               );
             })}
@@ -802,6 +807,8 @@ export function TabelaDeIndicacoes({
           />
         </>
       )}
+
+      <TrocaDeConsultor indicacao={trocar} aoFechar={() => setTrocar(null)} />
 
       <ConfirmarAcao
         aberto={Boolean(mudar)}

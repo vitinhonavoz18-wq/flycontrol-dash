@@ -54,6 +54,23 @@ export const NOME_DO_EVENTO: Record<string, string> = {
   SETTINGS_CHANGED: "Configurações alteradas",
   SUSPICIOUS_ACTIVITY: "Atividade suspeita",
   PAYOUT_CYCLE_RUN: "Rodada de repasses",
+  REFERRAL_TRANSFERRED: "Loja trocada de consultor",
+};
+
+/** Como a equipe lê cada alerta de fraude. */
+export const TIPO_DE_ALERTA: Record<string, { rotulo: string; explica: string }> = {
+  autoindicacao: {
+    rotulo: "Autoindicação provável",
+    explica: "O contato ou o documento da loja é o mesmo do consultor.",
+  },
+  loja_duplicada: {
+    rotulo: "Loja duplicada",
+    explica: "Outra loja, cadastrada antes, tem o mesmo CNPJ ou telefone.",
+  },
+  cliente_antigo: {
+    rotulo: "Cliente antigo",
+    explica: "O dono já tinha outra loja na FlyDelivery antes da indicação.",
+  },
 };
 
 const REGRA_SUSPEITA: Record<string, string> = {
@@ -180,6 +197,9 @@ export function resumoDoEvento(tipo: string, d: Record<string, unknown>): string
       break;
     case "REFERRAL_REJECTED":
       if (d.reason === "autoindicacao") partes.push("autoindicação");
+      break;
+    case "REFERRAL_TRANSFERRED":
+      partes.push(d.direction === "in" ? "loja recebida" : "loja passada para outro consultor");
       break;
     case "PIX_KEY_CHANGED":
       partes.push(`final ${d.old_end ?? "—"} → final ${d.new_end ?? "—"}`);

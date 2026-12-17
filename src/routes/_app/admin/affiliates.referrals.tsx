@@ -15,6 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AlertasDeFraude } from "@/components/afiliados/admin/AlertasDeFraude";
 import { SeletorAdmin } from "@/components/afiliados/admin/PecasAdmin";
 import { TabelaDeIndicacoes } from "@/components/afiliados/admin/Tabelas";
 import { useBuscaComPausa } from "@/components/afiliados/admin/useBuscaComPausa";
@@ -68,10 +69,12 @@ function IndicacoesAdmin() {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        O afiliado de uma loja nunca é trocado. As únicas operações manuais são cancelar/restaurar
-        uma indicação e atribuir uma loja que ainda não tem afiliado — todas pedem motivo e ficam na
-        auditoria.
+        Regra: o primeiro consultor fica com a loja. As operações manuais (atribuir uma loja sem
+        consultor, cancelar/restaurar uma indicação e, como exceção, trocar o consultor) pedem
+        motivo e ficam na auditoria.
       </p>
+
+      <AlertasDeFraude />
 
       <TabelaDeIndicacoes busca={busca} situacao={situacao} />
 

@@ -87,7 +87,8 @@ export type Comissao = {
 export type ExtratoDaLoja = {
   id: string;
   loja: string;
-  situacao: SituacaoDaLoja;
+  /** TRANSFERIDA: a equipe passou a loja para outro consultor; o que ela já gerou continua seu. */
+  situacao: SituacaoDaLoja | "TRANSFERIDA";
   desde: string | null;
   totais: {
     pendente_cents: number;
