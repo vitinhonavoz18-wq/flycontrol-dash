@@ -6,9 +6,13 @@
 -- 2. Na lista do admin, os cadastros pendentes aparecem do mais antigo para o
 --    mais novo — é uma fila: quem chegou primeiro é analisado primeiro.
 --
--- Só troca o corpo de duas funções de leitura. Nada é apagado, nenhum dado
--- muda. Para desfazer, basta reaplicar as versões de
--- 20260926120000_repasses_automaticos.sql.
+-- 3. Desconto de indicação no Premium, pronto mas DESLIGADO (colunas novas
+--    com padrão "desligado" e uma função que hoje sempre responde 0).
+-- 4. O resumo do admin traz a previsão do próximo repasse.
+--
+-- Só acrescenta: nada é apagado e nenhum dado existente muda. Para desfazer
+-- 1, 2 e 4, basta reaplicar as versões anteriores das funções
+-- (20260926120000_repasses_automaticos.sql); as colunas de 3 podem ficar.
 
 -- 1. Regras públicas com a base da comissão ───────────────────────────────
 
