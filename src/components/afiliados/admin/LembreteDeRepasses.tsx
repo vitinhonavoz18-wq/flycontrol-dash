@@ -4,12 +4,14 @@ import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { buscarResumoAdmin } from "@/lib/afiliados/admin";
 import { lembreteDeRepasses } from "@/lib/afiliados/adminRotulos";
+import { lembreteDaVespera } from "@/lib/afiliados/rotinaDeRepasse";
 
 /**
  * Quem cuida dos repasses dos afiliados é a conta administrativa. Nos dias
  * 10 e 20 o sistema monta os repasses sozinho, mas o Pix quem faz é gente —
  * então, ao abrir o painel com repasse esperando, a conta administrativa
- * recebe um aviso com atalho para a lista.
+ * recebe um aviso com atalho para a lista. Na véspera (dias 9 e 19), o
+ * aviso lembra que amanhã é dia de repasse e traz a previsão.
  *
  * É o bilhete colado no caixa: "tem motoboy para acertar hoje". Aparece uma
  * vez por sessão do navegador, e não aparece quando não há nada a fazer.
@@ -38,7 +40,7 @@ export function LembreteDeRepasses() {
     let cancelado = false;
     buscarResumoAdmin()
       .then((resumo) => {
-        const aviso = lembreteDeRepasses(resumo);
+        const aviso = lembreteDeRepasses(resumo) ?? lembreteDaVespera(resumo);
         if (cancelado || !aviso) return;
         try {
           sessionStorage.setItem(chave, "1");

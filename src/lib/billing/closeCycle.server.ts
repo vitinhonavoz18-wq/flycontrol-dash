@@ -13,6 +13,7 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildInvoiceItems, calculateCycle, determineNextCycleUnitPrice } from "./billingEngine";
+import { descontoDeIndicacaoDoBanco } from "./descontoDeIndicacao.server";
 import { POLITICA_CENTS_VIGENTE, politicaPorVersao } from "./centsTiers";
 import { computeCycleStartAfter } from "./trial";
 import { getPlanPricing, type PlanCode } from "./plans";
@@ -264,6 +265,10 @@ export async function closeBillingCycle(
   // depois.
   const politicaDoCiclo = politicaPorVersao(typedCycle.cents_policy);
 
+  // Desconto de indicação de consultor no Premium. Nasce desligado: com a
+  // chave desligada o banco responde 0 e a fatura sai com o preço cheio.
+  const referralDiscountBps = await descontoDeIndicacaoDoBanco(db, typedCycle.company_id, planCode);
+
   const totals = calculateCycle({
     planCode,
     unitPriceCents: typedCycle.unit_price_cents,
@@ -272,6 +277,7 @@ export async function closeBillingCycle(
     setupFeeAlreadyCharged: !!setupCharged,
     centsPolicy: politicaDoCiclo.versao,
     contractedCycleFeeCents: Number(price.monthly_fee_cents),
+    referralDiscountBps,
   });
 
   const now = new Date();
@@ -357,6 +363,7 @@ export async function closeBillingCycle(
         quantity: item.quantity,
         unit_amount_cents: item.unitAmountCents,
         total_amount_cents: item.totalAmountCents,
+        ...(item.metadata ? { metadata: item.metadata } : {}),
       })),
     );
   }

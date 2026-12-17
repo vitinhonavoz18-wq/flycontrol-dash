@@ -263,3 +263,53 @@ describe("oferta aceita pelo assinante antigo (R$ 375 → R$ 89,90)", () => {
     expect(db.tables.subscriptions[0].plan_price_version_id).toBe("versao-v2");
   });
 });
+
+describe("desconto de indicação de consultor na renovação do Premium", () => {
+  beforeEach(() => {
+    holder.db = null;
+  });
+
+  const mensal = {
+    planCode: "premium" as const,
+    versionFee: 8990,
+    interval: 1 as const,
+    cycleStart: "2026-10-15T15:00:00.000Z",
+    cycleEnd: "2026-11-15T14:59:59.999Z",
+  };
+
+  it("desligado (banco responde 0): preço cheio, sem linha de desconto", async () => {
+    const db = setup(mensal);
+    db.rpcHandlers.afiliado_desconto_premium = () => ({ data: 0, error: null });
+    expect(await closeBillingCycle("ciclo-1")).toMatchObject({ ok: true, totalAmountCents: 8990 });
+    expect(db.tables.invoice_items.map((i) => i.item_type)).toEqual(["monthly_fee"]);
+    expect(db.tables.invoices[0]).toMatchObject({ subtotal_cents: 8990, discount_cents: 0 });
+  });
+
+  it("ligado (40%): fatura de R$ 53,94 com a linha do desconto marcada", async () => {
+    const db = setup(mensal);
+    db.rpcHandlers.afiliado_desconto_premium = () => ({ data: 4000, error: null });
+    expect(await closeBillingCycle("ciclo-1")).toMatchObject({ ok: true, totalAmountCents: 5394 });
+    expect(db.tables.invoices[0]).toMatchObject({
+      subtotal_cents: 8990,
+      discount_cents: 3596,
+      total_cents: 5394,
+    });
+    expect(db.tables.invoice_items[1]).toMatchObject({
+      item_type: "discount",
+      total_amount_cents: -3596,
+      metadata: { origem: "indicacao_consultor", bps: 4000 },
+    });
+    const consulta = db.rpcCalls.find((c) => c.fn === "afiliado_desconto_premium");
+    expect(consulta?.args).toEqual({ p_company_id: "loja", p_plan_code: "premium" });
+  });
+
+  it("se a consulta do desconto falhar, cobra o preço cheio e emite a fatura", async () => {
+    const db = setup(mensal);
+    db.rpcHandlers.afiliado_desconto_premium = () => ({
+      data: null,
+      error: { message: "function does not exist" },
+    });
+    expect(await closeBillingCycle("ciclo-1")).toMatchObject({ ok: true, totalAmountCents: 8990 });
+    expect(db.tables.invoices).toHaveLength(1);
+  });
+});

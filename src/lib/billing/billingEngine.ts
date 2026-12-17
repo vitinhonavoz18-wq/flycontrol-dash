@@ -10,6 +10,7 @@
  * banco — nunca sobre números enviados pelo navegador.
  */
 
+import { descontoDeIndicacaoCents, itemDoDescontoDeIndicacao } from "./descontoDeIndicacao";
 import { assertCents, multiplyCents, sumCents, type Cents } from "./money";
 import {
   POLITICA_CENTS_V2,
@@ -140,6 +141,12 @@ export type CycleInput = {
    * Ausente só em estimativas de tela; aí vale o catálogo.
    */
   contractedCycleFeeCents?: Cents;
+  /**
+   * Desconto de indicação de consultor, em pontos-base (4000 = 40%), sobre o
+   * valor fixo do Premium. Quem decide é o banco (`afiliado_desconto_premium`);
+   * com o programa desligado ele responde 0. Ausente = sem desconto.
+   */
+  referralDiscountBps?: number;
 };
 
 export type CycleTotals = {
@@ -151,6 +158,8 @@ export type CycleTotals = {
   setupFeeAmountCents: Cents;
   monthlyFeeAmountCents: Cents;
   discountAmountCents: Cents;
+  /** Pontos-base do desconto de indicação aplicado (0 = nenhum). */
+  discountBps?: number;
   totalAmountCents: Cents;
   /** A política de faixas usada, quando houve. Vira o detalhe da fatura. */
   centsPolicy?: string;
@@ -232,7 +241,12 @@ export function calculateCycle(input: CycleInput): CycleTotals {
         )
       : 0;
 
-  const discountAmountCents = 0; // Sem regra de desconto definida comercialmente.
+  // Único desconto que existe: o de indicação de consultor, sobre o valor
+  // fixo do Premium. Nunca sobre pedidos nem sobre a taxa de cadastro.
+  const discountAmountCents =
+    pricing.billingModel === "monthly_fixed"
+      ? descontoDeIndicacaoCents(monthlyFeeAmountCents, input.referralDiscountBps)
+      : 0;
 
   const totalAmountCents = sumCents(
     usageAmountCents,
@@ -250,6 +264,7 @@ export function calculateCycle(input: CycleInput): CycleTotals {
     setupFeeAmountCents,
     monthlyFeeAmountCents,
     discountAmountCents,
+    discountBps: discountAmountCents > 0 ? input.referralDiscountBps : 0,
     totalAmountCents,
     // Com faixas, a promoção antiga NÃO existe mais.
     //
@@ -324,6 +339,8 @@ export type InvoiceItemDraft = {
   quantity: number;
   unitAmountCents: Cents;
   totalAmountCents: Cents;
+  /** Vai para `invoice_items.metadata` (ex.: a origem de um desconto). */
+  metadata?: Record<string, unknown>;
 };
 
 /**
@@ -386,6 +403,10 @@ export function buildInvoiceItems(planCode: PlanCode, totals: CycleTotals): Invo
         totalAmountCents: totals.usageAmountCents,
       });
     }
+  }
+
+  if (totals.discountAmountCents > 0) {
+    items.push(itemDoDescontoDeIndicacao(totals.discountAmountCents, totals.discountBps ?? 0));
   }
 
   return items;
