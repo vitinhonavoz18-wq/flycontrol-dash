@@ -63,7 +63,7 @@ function Repasses() {
     <div className="space-y-6">
       <TituloDaPagina
         titulo="Repasses"
-        texto={`Seu saldo é pago automaticamente ${nosDias(dias)} de cada mês, via Pix. Você não precisa pedir.`}
+        texto={`A equipe FlyDelivery faz o Pix do seu saldo ${nosDias(dias)} de cada mês. Você não precisa pedir.`}
       />
 
       {resumo.isLoading ? (

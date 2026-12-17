@@ -4,7 +4,13 @@ import { ArrowRight, Link2, Repeat, Wallet } from "lucide-react";
 import { TopoPublico } from "@/components/afiliados/portal/Casca";
 import { useAuth } from "@/lib/auth";
 import { useRegrasPublicas } from "@/lib/afiliados/portal";
-import { nosDias, porcentagemDeBps, reais } from "@/lib/afiliados/validacao";
+import { regrasDoPrograma } from "@/lib/afiliados/termos";
+import {
+  TERMOS_DO_AFILIADO_VERSAO,
+  nosDias,
+  porcentagemDeBps,
+  reais,
+} from "@/lib/afiliados/validacao";
 
 export const Route = createFileRoute("/affiliates/")({ component: Apresentacao });
 
@@ -102,8 +108,8 @@ function Apresentacao() {
               icone: <Wallet className="size-5" />,
               titulo: "3. Receba por Pix",
               texto: regras
-                ? `Pagamento automático por Pix ${nosDias(regras.dias_de_repasse)} de cada mês, a partir de ${reais(regras.saque_minimo_cents)}. Você não precisa pedir.`
-                : "Pagamento automático por Pix, em dias fixos do mês. Você não precisa pedir.",
+                ? `A equipe faz o Pix do seu saldo ${nosDias(regras.dias_de_repasse)} de cada mês, a partir de ${reais(regras.saque_minimo_cents)}. Você não precisa pedir.`
+                : "A equipe faz o Pix do seu saldo em dias fixos do mês. Você não precisa pedir.",
             },
           ].map((passo) => (
             <div
@@ -125,37 +131,13 @@ function Apresentacao() {
         >
           <h2 className="fly-subheading">Regras do programa</h2>
           <ul className="mt-5 space-y-3 text-sm leading-relaxed text-white/65">
-            <li>
-              • A comissão é calculada sobre o que o cliente indicado{" "}
-              <strong className="text-white">de fato paga</strong> ao FlyDelivery. Cobrança não paga
-              não gera comissão.
-            </li>
-            <li>
-              • Pagamento devolvido ao cliente (estorno) cancela a comissão daquele pagamento. Se
-              ela já tinha sido repassada, o valor é descontado dos próximos repasses.
-            </li>
-            <li>
-              • Cada restaurante tem um parceiro só: vale o primeiro link válido que a pessoa clicou
-              {regras && !regras.dias_do_link ? ", sem prazo para expirar" : ""}.
-            </li>
-            <li>• Não vale indicar a si mesmo nem uma loja que você mesmo administra.</li>
-            {regras?.aprovacao_manual ? (
-              <li>
-                • Todo cadastro de parceiro passa por uma análise da equipe antes de liberar o link.
-              </li>
-            ) : null}
-            <li>
-              • Conta de parceiro suspensa não gera comissão nem recebe repasse enquanto estiver
-              suspensa.
-            </li>
-            <li>
-              • O repasse é automático
-              {regras ? ` ${nosDias(regras.dias_de_repasse)} de cada mês` : ""}, por Pix, na chave
-              cadastrada no seu painel. Saldo abaixo de{" "}
-              {regras ? reais(regras.saque_minimo_cents) : "o mínimo"} fica guardado e soma no
-              repasse seguinte.
-            </li>
+            {regrasDoPrograma(regras).map((regra) => (
+              <li key={regra}>• {regra}</li>
+            ))}
           </ul>
+          <p className="mt-5 text-xs text-white/40">
+            Versão das regras: {TERMOS_DO_AFILIADO_VERSAO}
+          </p>
         </section>
       </main>
       <footer className="px-5 pb-8 text-center text-xs text-white/65">

@@ -6,6 +6,7 @@
  * não precisar clicar em "salvar" para descobrir que faltou o DDD.
  */
 
+import type { BaseDaComissao } from "./admin";
 import {
   isValidCNPJ,
   isValidCPF,
@@ -17,7 +18,7 @@ import {
 } from "@/lib/signup/validation";
 
 /** Versão das regras do programa que a pessoa aceitou ao se cadastrar. */
-export const TERMOS_DO_AFILIADO_VERSAO = "afiliados-2026-09-24";
+export const TERMOS_DO_AFILIADO_VERSAO = "afiliados-2026-12-17";
 
 export type DadosDoCadastroDeAfiliado = {
   nome: string;
@@ -43,6 +44,8 @@ export type RegrasPublicas = {
   aprovacao_manual: boolean;
   /** Dias do mês em que o repasse é montado, ex.: [10, 20]. */
   dias_de_repasse: number[];
+  /** Sobre o que a comissão incide. Ausente em bancos ainda sem esse campo. */
+  comissao_base?: BaseDaComissao;
 };
 
 export function validarCadastroDeAfiliado(
