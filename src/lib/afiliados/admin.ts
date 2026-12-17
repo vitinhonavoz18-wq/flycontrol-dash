@@ -16,6 +16,7 @@ import type {
   SituacaoDoSaque,
   Pagina,
 } from "./portal";
+import type { FunilDoPrograma } from "./funil";
 import type { RelatorioMensal } from "./relatorioMensal";
 import type { TipoDePix } from "./validacao";
 
@@ -319,6 +320,15 @@ export function useAlertasDeFraude() {
     queryKey: [...CHAVE_ADMIN, "alertas-de-fraude"],
     queryFn: () => chamar<AlertaDeFraude[]>("afiliado_admin_alertas_de_fraude"),
     retry: semTentarDeNovo,
+  });
+}
+
+export function useFunilDoPrograma(dias: number | null) {
+  return useQuery<FunilDoPrograma, Error>({
+    queryKey: [...CHAVE_ADMIN, "funil", dias],
+    queryFn: () => chamar<FunilDoPrograma>("afiliado_admin_funil", { p_dias: dias }),
+    retry: semTentarDeNovo,
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { FilaDeAprovacao } from "@/components/afiliados/admin/FilaDeAprovacao";
+import { FunilDoPrograma } from "@/components/afiliados/admin/FunilDoPrograma";
 import { AvisoDaVespera } from "@/components/afiliados/admin/RoteiroDoRepasse";
 import { GraficosAdmin } from "@/components/afiliados/admin/GraficosAdmin";
 import { Carregando, Erro, Kpi } from "@/components/afiliados/admin/PecasAdmin";
@@ -138,6 +139,8 @@ function VisaoGeralAdmin() {
           destaque={r.saques_a_pagar > 0}
         />
       </section>
+
+      <FunilDoPrograma />
 
       <GraficosAdmin />
     </div>
