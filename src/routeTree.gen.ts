@@ -112,6 +112,7 @@ import { Route as AppAdminAffiliatesIndexRouteImport } from './routes/_app/admin
 import { Route as AppAdminAffiliatesAuditRouteImport } from './routes/_app/admin/affiliates.audit'
 import { Route as AppAdminAffiliatesCommissionsRouteImport } from './routes/_app/admin/affiliates.commissions'
 import { Route as AppAdminAffiliatesReferralsRouteImport } from './routes/_app/admin/affiliates.referrals'
+import { Route as AppAdminAffiliatesReportRouteImport } from './routes/_app/admin/affiliates.report'
 import { Route as AppAdminAffiliatesSettingsRouteImport } from './routes/_app/admin/affiliates.settings'
 import { Route as AppAdminAffiliatesWithdrawalsRouteImport } from './routes/_app/admin/affiliates.withdrawals'
 import { Route as AffiliatesDashboardLojasReferralIdRouteImport } from './routes/affiliates.dashboard.lojas.$referralId'
@@ -659,6 +660,12 @@ const AppAdminAffiliatesReferralsRoute =
     path: '/referrals',
     getParentRoute: () => AppAdminAffiliatesRoute,
   } as any)
+const AppAdminAffiliatesReportRoute =
+  AppAdminAffiliatesReportRouteImport.update({
+    id: '/report',
+    path: '/report',
+    getParentRoute: () => AppAdminAffiliatesRoute,
+  } as any)
 const AppAdminAffiliatesSettingsRoute =
   AppAdminAffiliatesSettingsRouteImport.update({
     id: '/settings',
@@ -852,6 +859,7 @@ export interface FileRoutesByFullPath {
   '/admin/affiliates/audit': typeof AppAdminAffiliatesAuditRoute
   '/admin/affiliates/commissions': typeof AppAdminAffiliatesCommissionsRoute
   '/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
+  '/admin/affiliates/report': typeof AppAdminAffiliatesReportRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
   '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
@@ -967,6 +975,7 @@ export interface FileRoutesByTo {
   '/admin/affiliates/audit': typeof AppAdminAffiliatesAuditRoute
   '/admin/affiliates/commissions': typeof AppAdminAffiliatesCommissionsRoute
   '/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
+  '/admin/affiliates/report': typeof AppAdminAffiliatesReportRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
   '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
@@ -1089,6 +1098,7 @@ export interface FileRoutesById {
   '/_app/admin/affiliates/audit': typeof AppAdminAffiliatesAuditRoute
   '/_app/admin/affiliates/commissions': typeof AppAdminAffiliatesCommissionsRoute
   '/_app/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
+  '/_app/admin/affiliates/report': typeof AppAdminAffiliatesReportRoute
   '/_app/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/_app/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
   '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
@@ -1211,6 +1221,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/audit'
     | '/admin/affiliates/commissions'
     | '/admin/affiliates/referrals'
+    | '/admin/affiliates/report'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
     | '/affiliates/dashboard/lojas/$referralId'
@@ -1326,6 +1337,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/audit'
     | '/admin/affiliates/commissions'
     | '/admin/affiliates/referrals'
+    | '/admin/affiliates/report'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
     | '/affiliates/dashboard/lojas/$referralId'
@@ -1447,6 +1459,7 @@ export interface FileRouteTypes {
     | '/_app/admin/affiliates/audit'
     | '/_app/admin/affiliates/commissions'
     | '/_app/admin/affiliates/referrals'
+    | '/_app/admin/affiliates/report'
     | '/_app/admin/affiliates/settings'
     | '/_app/admin/affiliates/withdrawals'
     | '/affiliates/dashboard/lojas/$referralId'
@@ -2249,6 +2262,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAffiliatesReferralsRouteImport
       parentRoute: typeof AppAdminAffiliatesRoute
     }
+    '/_app/admin/affiliates/report': {
+      id: '/_app/admin/affiliates/report'
+      path: '/report'
+      fullPath: '/admin/affiliates/report'
+      preLoaderRoute: typeof AppAdminAffiliatesReportRouteImport
+      parentRoute: typeof AppAdminAffiliatesRoute
+    }
     '/_app/admin/affiliates/settings': {
       id: '/_app/admin/affiliates/settings'
       path: '/settings'
@@ -2368,6 +2388,7 @@ interface AppAdminAffiliatesRouteChildren {
   AppAdminAffiliatesAuditRoute: typeof AppAdminAffiliatesAuditRoute
   AppAdminAffiliatesCommissionsRoute: typeof AppAdminAffiliatesCommissionsRoute
   AppAdminAffiliatesReferralsRoute: typeof AppAdminAffiliatesReferralsRoute
+  AppAdminAffiliatesReportRoute: typeof AppAdminAffiliatesReportRoute
   AppAdminAffiliatesSettingsRoute: typeof AppAdminAffiliatesSettingsRoute
   AppAdminAffiliatesWithdrawalsRoute: typeof AppAdminAffiliatesWithdrawalsRoute
   AppAdminAffiliatesIndexRoute: typeof AppAdminAffiliatesIndexRoute
@@ -2379,6 +2400,7 @@ const AppAdminAffiliatesRouteChildren: AppAdminAffiliatesRouteChildren = {
   AppAdminAffiliatesAuditRoute: AppAdminAffiliatesAuditRoute,
   AppAdminAffiliatesCommissionsRoute: AppAdminAffiliatesCommissionsRoute,
   AppAdminAffiliatesReferralsRoute: AppAdminAffiliatesReferralsRoute,
+  AppAdminAffiliatesReportRoute: AppAdminAffiliatesReportRoute,
   AppAdminAffiliatesSettingsRoute: AppAdminAffiliatesSettingsRoute,
   AppAdminAffiliatesWithdrawalsRoute: AppAdminAffiliatesWithdrawalsRoute,
   AppAdminAffiliatesIndexRoute: AppAdminAffiliatesIndexRoute,

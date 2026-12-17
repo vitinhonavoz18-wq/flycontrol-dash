@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-r
 import {
   ArrowDownToLine,
   BadgeDollarSign,
+  FileSpreadsheet,
   Handshake,
   LayoutDashboard,
   ScrollText,
@@ -27,6 +28,7 @@ const SECOES = [
   { to: "/admin/affiliates/referrals", rotulo: "Indicações", icone: Store },
   { to: "/admin/affiliates/commissions", rotulo: "Comissões", icone: BadgeDollarSign },
   { to: "/admin/affiliates/withdrawals", rotulo: "Repasses", icone: ArrowDownToLine },
+  { to: "/admin/affiliates/report", rotulo: "Relatório", icone: FileSpreadsheet },
   { to: "/admin/affiliates/settings", rotulo: "Configurações", icone: Settings },
   { to: "/admin/affiliates/audit", rotulo: "Auditoria", icone: ScrollText },
 ] as const;

@@ -16,6 +16,7 @@ import type {
   SituacaoDoSaque,
   Pagina,
 } from "./portal";
+import type { RelatorioMensal } from "./relatorioMensal";
 import type { TipoDePix } from "./validacao";
 
 type RpcSolto = (
@@ -317,6 +318,14 @@ export function useAlertasDeFraude() {
   return useQuery<AlertaDeFraude[], Error>({
     queryKey: [...CHAVE_ADMIN, "alertas-de-fraude"],
     queryFn: () => chamar<AlertaDeFraude[]>("afiliado_admin_alertas_de_fraude"),
+    retry: semTentarDeNovo,
+  });
+}
+
+export function useRelatorioMensal(mes: string) {
+  return useQuery<RelatorioMensal, Error>({
+    queryKey: [...CHAVE_ADMIN, "relatorio-mensal", mes],
+    queryFn: () => chamar<RelatorioMensal>("afiliado_admin_relatorio_mensal", { p_mes: mes }),
     retry: semTentarDeNovo,
   });
 }
