@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CartaoDeBoasVindas } from "@/components/afiliados/admin/CartaoDeBoasVindas";
 import {
   Carregando,
   ConfirmarAcao,
@@ -37,6 +38,7 @@ import {
   type FichaDoAfiliado,
 } from "@/lib/afiliados/admin";
 import { bpsParaCampo, porcentagemParaBps } from "@/lib/afiliados/adminRotulos";
+import { esperaAtrasada, tempoDeEspera } from "@/lib/afiliados/boasVindas";
 import {
   TIPOS_DE_PIX,
   dataCurta,
@@ -110,6 +112,7 @@ function FichaDoAfiliadoAdmin() {
   const [aba, setAba] = useState<Aba>("comissoes");
   const [taxaDigitada, setTaxaDigitada] = useState<string | null>(null);
   const [confirmarTaxa, setConfirmarTaxa] = useState<{ bps: number | null } | null>(null);
+  const [acabouDeAprovar, setAcabouDeAprovar] = useState(false);
 
   if (ficha.isLoading) return <Carregando linhas={6} />;
   if (ficha.isError)
@@ -144,6 +147,18 @@ function FichaDoAfiliadoAdmin() {
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-2xl font-bold">{a.nome}</h2>
             <SeloDoAfiliado status={a.status} />
+            {a.status === "pending" ? (
+              <span
+                className={cn(
+                  "rounded-full border px-2 py-0.5 text-xs",
+                  esperaAtrasada(a.criado_em)
+                    ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-400"
+                    : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+                )}
+              >
+                Aguardando análise {tempoDeEspera(a.criado_em)}
+              </span>
+            ) : null}
             {a.alertas > 0 ? (
               <button
                 type="button"
@@ -211,6 +226,8 @@ function FichaDoAfiliadoAdmin() {
           ))}
         </div>
       </div>
+
+      <CartaoDeBoasVindas a={a} acabouDeAprovar={acabouDeAprovar} />
 
       <section
         aria-label="Indicadores"
@@ -349,7 +366,13 @@ function FichaDoAfiliadoAdmin() {
           if (!acao) return;
           try {
             await definirSituacaoDoAfiliado(a.id, acao.para, motivo || null);
-            toast.success("Situação atualizada.");
+            const aprovou = a.status === "pending" && acao.para === "active";
+            setAcabouDeAprovar(aprovou);
+            toast.success(
+              aprovou
+                ? "Aprovado. Agora envie as boas-vindas no WhatsApp."
+                : "Situação atualizada.",
+            );
             await recarregar();
           } catch (e) {
             toast.error(mensagemDeErro(e));

@@ -20,6 +20,7 @@ import {
 } from "@/components/afiliados/admin/PecasAdmin";
 import { useBuscaComPausa } from "@/components/afiliados/admin/useBuscaComPausa";
 import { POR_PAGINA_ADMIN, useAfiliadosAdmin } from "@/lib/afiliados/admin";
+import { esperaAtrasada, tempoDeEspera } from "@/lib/afiliados/boasVindas";
 import type { SituacaoDoAfiliado } from "@/lib/afiliados/portal";
 import { dataCurta, mensagemDeErro, porcentagemDeBps, reais } from "@/lib/afiliados/validacao";
 
@@ -112,6 +113,7 @@ function ListaDeAfiliados() {
                     <TableCell className="font-mono text-xs">{a.codigo}</TableCell>
                     <TableCell>
                       <SeloDoAfiliado status={a.status} />
+                      {a.status === "pending" ? <Espera desde={a.criado_em} /> : null}
                       {a.sem_pix ? <SemPix /> : null}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{a.indicacoes}</TableCell>
@@ -154,6 +156,7 @@ function ListaDeAfiliados() {
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <SeloDoAfiliado status={a.status} />
+                      {a.status === "pending" ? <Espera desde={a.criado_em} /> : null}
                       {a.sem_pix ? <SemPix /> : null}
                     </div>
                   </div>
@@ -187,6 +190,23 @@ function ListaDeAfiliados() {
         </>
       )}
     </div>
+  );
+}
+
+/** Há quanto tempo o cadastro espera análise. Passou de 48 h, fica vermelho. */
+function Espera({ desde }: { desde: string }) {
+  const atrasada = esperaAtrasada(desde);
+  return (
+    <span
+      className={
+        atrasada
+          ? "mt-1 block text-[11px] font-medium text-red-700 dark:text-red-400"
+          : "mt-1 block text-[11px] text-muted-foreground"
+      }
+      title="Tempo na fila de aprovação"
+    >
+      esperando {tempoDeEspera(desde)}
+    </span>
   );
 }
 
