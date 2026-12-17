@@ -17,7 +17,7 @@ function AuditoriaAdmin() {
     <div className="space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
-          Tudo o que aconteceu no programa, com data, afiliado, quem fez e os dados de cada ação.
+          Tudo o que aconteceu no programa, com data, consultor, quem fez e os dados de cada ação.
         </p>
         <SeletorAdmin
           rotulo="Filtrar por evento"

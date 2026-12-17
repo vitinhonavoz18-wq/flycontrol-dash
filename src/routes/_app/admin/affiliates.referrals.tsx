@@ -45,7 +45,7 @@ function IndicacoesAdmin() {
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="Buscar por loja, afiliado ou código"
+            placeholder="Buscar por loja, consultor ou código"
             value={digitado}
             onChange={(e) => setDigitado(e.target.value)}
             className="pl-9"
@@ -133,7 +133,7 @@ function AtribuicaoManual({ aberto, aoFechar }: { aberto: boolean; aoFechar: () 
     setEnviando(true);
     try {
       await atribuirIndicacao(loja.id, afiliado.id, motivo.trim());
-      toast.success("Loja atribuída ao afiliado.");
+      toast.success("Loja atribuída ao consultor.");
       await qc.invalidateQueries({ queryKey: CHAVE_ADMIN });
       setEnviando(false);
       fechar();
@@ -147,16 +147,16 @@ function AtribuicaoManual({ aberto, aoFechar }: { aberto: boolean; aoFechar: () 
     <Dialog open={aberto} onOpenChange={(abrir) => !abrir && fechar()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Atribuir loja a um afiliado</DialogTitle>
+          <DialogTitle>Atribuir loja a um consultor</DialogTitle>
           <DialogDescription>
-            Só para lojas que ainda não têm afiliado. Vale para faturas pagas daqui em diante — nada
-            retroativo.
+            Só para lojas que ainda não têm consultor. Vale para faturas pagas daqui em diante —
+            nada retroativo.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="busca-loja">Loja (sem afiliado)</Label>
+            <Label htmlFor="busca-loja">Loja (sem consultor)</Label>
             {loja ? (
               <div className="flex items-center justify-between rounded-md border p-2 text-sm">
                 {loja.nome}
@@ -190,7 +190,7 @@ function AtribuicaoManual({ aberto, aoFechar }: { aberto: boolean; aoFechar: () 
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="busca-afiliado">Afiliado (ativo)</Label>
+            <Label htmlFor="busca-afiliado">Consultor (ativo)</Label>
             {afiliado ? (
               <div className="flex items-center justify-between rounded-md border p-2 text-sm">
                 {afiliado.nome} <span className="font-mono text-xs">{afiliado.codigo}</span>
@@ -235,7 +235,7 @@ function AtribuicaoManual({ aberto, aoFechar }: { aberto: boolean; aoFechar: () 
               rows={3}
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
-              placeholder="Ex.: o cliente confirmou por WhatsApp que veio pelo parceiro, mas se cadastrou sem o link."
+              placeholder="Ex.: o cliente confirmou por WhatsApp que veio pelo consultor, mas se cadastrou sem o link."
             />
             <p className="text-xs text-muted-foreground">
               Obrigatório, mínimo de 10 letras. Fica na auditoria.

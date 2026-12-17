@@ -190,7 +190,7 @@ export function GraficosAdmin() {
           <div className="grid gap-4 lg:grid-cols-2">
             <GraficoDeDinheiro
               id="receita"
-              titulo="Receita originada por afiliados"
+              titulo="Receita originada por consultores"
               pontos={eixo((p) => p.receita_cents)}
               cor={AZUL}
             />
@@ -202,7 +202,7 @@ export function GraficosAdmin() {
             />
             <GraficoDeContagem
               id="afiliados"
-              titulo="Novos afiliados"
+              titulo="Novos consultores"
               pontos={eixo((p) => p.novos_afiliados)}
               cor={LARANJA}
             />
@@ -215,7 +215,7 @@ export function GraficosAdmin() {
           </div>
           {semNada ? (
             <p className="text-sm text-muted-foreground">
-              Nada neste período ainda. Os gráficos se enchem conforme parceiros se cadastram,
+              Nada neste período ainda. Os gráficos se enchem conforme consultores se cadastram,
               indicam lojas e essas lojas pagam.
             </p>
           ) : null}

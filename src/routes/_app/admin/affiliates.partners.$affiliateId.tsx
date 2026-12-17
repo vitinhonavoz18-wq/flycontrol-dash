@@ -66,7 +66,7 @@ function acoesPossiveis(a: FichaDoAfiliado): AcaoDeSituacao[] {
   if (a.status === "pending") {
     acoes.push({
       para: "active",
-      titulo: "Aprovar afiliado",
+      titulo: "Aprovar consultor",
       texto:
         "O link dele passa a registrar indicações a partir de agora, e o painel completo é liberado.",
       perigosa: false,
@@ -75,7 +75,7 @@ function acoesPossiveis(a: FichaDoAfiliado): AcaoDeSituacao[] {
   if (a.status === "suspended" || a.status === "blocked") {
     acoes.push({
       para: "active",
-      titulo: "Reativar afiliado",
+      titulo: "Reativar consultor",
       texto:
         "O link volta a registrar indicações e as comissões pendentes voltam a liberar. Faturas pagas enquanto esteve inativo não geram comissão retroativa.",
       perigosa: false,
@@ -84,7 +84,7 @@ function acoesPossiveis(a: FichaDoAfiliado): AcaoDeSituacao[] {
   if (a.status === "active") {
     acoes.push({
       para: "suspended",
-      titulo: "Suspender afiliado",
+      titulo: "Suspender consultor",
       texto:
         "Enquanto suspenso: o link não registra novas indicações, faturas pagas pelos clientes dele não geram comissão, comissões pendentes não liberam e ele não recebe repasse. Nada do histórico é apagado.",
       perigosa: true,
@@ -93,9 +93,9 @@ function acoesPossiveis(a: FichaDoAfiliado): AcaoDeSituacao[] {
   if (a.status !== "blocked") {
     acoes.push({
       para: "blocked",
-      titulo: "Bloquear afiliado",
+      titulo: "Bloquear consultor",
       texto:
-        "Mesmo efeito da suspensão, e ele perde o acesso ao painel de parceiro. O histórico financeiro continua guardado. Pode ser reativado depois, se necessário.",
+        "Mesmo efeito da suspensão, e ele perde o acesso ao portal do consultor. O histórico financeiro continua guardado. Pode ser reativado depois, se necessário.",
       perigosa: true,
     });
   }
@@ -120,7 +120,7 @@ function FichaDoAfiliadoAdmin() {
   if (!ficha.data) {
     return (
       <div className="space-y-3">
-        <p>Afiliado não encontrado.</p>
+        <p>Consultor não encontrado.</p>
         <Link to="/admin/affiliates/partners" className="text-primary hover:underline">
           Voltar para a lista
         </Link>
@@ -139,7 +139,7 @@ function FichaDoAfiliadoAdmin() {
         to="/admin/affiliates/partners"
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" /> Afiliados
+        <ArrowLeft className="h-4 w-4" /> Consultores
       </Link>
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -221,7 +221,7 @@ function FichaDoAfiliadoAdmin() {
               className={cn(ac.perigosa && "text-destructive")}
               onClick={() => setAcao(ac)}
             >
-              {ac.titulo.replace(" afiliado", "")}
+              {ac.titulo.replace(" consultor", "")}
             </Button>
           ))}
         </div>

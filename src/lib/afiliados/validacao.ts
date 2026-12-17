@@ -258,10 +258,10 @@ const MENSAGENS: Record<string, string> = {
   indicacao_nao_encontrada: "Esta loja não está entre as suas indicações.",
   nao_autenticado: "Sua sessão expirou. Entre novamente.",
   somente_admin: "Acesso restrito a administradores do FlyDelivery.",
-  nao_afiliado: "Esta conta ainda não tem cadastro de parceiro.",
+  nao_afiliado: "Esta conta ainda não tem cadastro de consultor.",
   afiliado_pending: "Seu cadastro está em análise.",
-  afiliado_suspended: "Sua conta de parceiro está suspensa.",
-  afiliado_blocked: "Sua conta de parceiro está bloqueada.",
+  afiliado_suspended: "Sua conta de consultor está suspensa.",
+  afiliado_blocked: "Sua conta de consultor está bloqueada.",
   nome_invalido: "Informe seu nome completo.",
   telefone_invalido: "Celular inválido. Use DDD + número.",
   pix_incompleto: "Informe o tipo e a chave Pix juntos.",
@@ -275,6 +275,15 @@ const MENSAGENS: Record<string, string> = {
  * As funções do banco respondem com um código curto ("afiliado_pending") ou,
  * nas regras de saque, já com a frase pronta. Aqui vira texto para a tela.
  */
+/** "afiliado(s)" → "consultor(es)", mantendo a maiúscula do começo da palavra. */
+export function comNomeDeConsultor(texto: string): string {
+  return texto
+    .replace(/\bAfiliados\b/g, "Consultores")
+    .replace(/\bafiliados\b/g, "consultores")
+    .replace(/\bAfiliado\b/g, "Consultor")
+    .replace(/\bafiliado\b/g, "consultor");
+}
+
 export function mensagemDeErro(erro: unknown): string {
   const bruta =
     erro && typeof erro === "object" && "message" in erro
@@ -283,7 +292,9 @@ export function mensagemDeErro(erro: unknown): string {
   const codigo = bruta.trim();
   if (MENSAGENS[codigo]) return MENSAGENS[codigo];
   // Frase já pronta vinda do banco (começa com letra maiúscula e tem espaço).
-  if (/^[A-ZÀ-Ú].*\s/.test(codigo) && codigo.length < 200) return codigo;
+  // O banco ainda fala "afiliado" em algumas frases antigas; quem lê vê
+  // "consultor", o nome do programa.
+  if (/^[A-ZÀ-Ú].*\s/.test(codigo) && codigo.length < 200) return comNomeDeConsultor(codigo);
   return "Não foi possível carregar agora. Tente novamente.";
 }
 

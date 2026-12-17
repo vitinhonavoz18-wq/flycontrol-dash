@@ -122,7 +122,7 @@ export function TabelaDeComissoes({
             <Table>
               <TableHeader>
                 <TableRow>
-                  {esconderAfiliado ? null : <TableHead>Afiliado</TableHead>}
+                  {esconderAfiliado ? null : <TableHead>Consultor</TableHead>}
                   <TableHead>Estabelecimento</TableHead>
                   <TableHead>Fatura</TableHead>
                   <TableHead className="text-right">Bruto</TableHead>
@@ -274,8 +274,8 @@ export function TabelaDeComissoes({
               </p>
               <p>
                 {estornar.situacao === "paid" || estornar.situacao === "requested"
-                  ? "Ela já foi repassada ou está num repasse: nada é apagado, e nasce um ajuste negativo do mesmo valor, descontado do próximo repasse do afiliado."
-                  : "Ela ainda não foi sacada: passa a valer zero e sai do saldo do afiliado. O registro continua no histórico."}
+                  ? "Ela já foi repassada ou está num repasse: nada é apagado, e nasce um ajuste negativo do mesmo valor, descontado do próximo repasse do consultor."
+                  : "Ela ainda não foi sacada: passa a valer zero e sai do saldo do consultor. O registro continua no histórico."}
               </p>
             </>
           ) : null
@@ -373,8 +373,8 @@ export function TabelaDeSaques({
       ) : null}
       {s.pix_mudou && (s.situacao === "requested" || s.situacao === "approved") ? (
         <p className="mt-1 flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400">
-          <AlertTriangle className="h-3.5 w-3.5" /> O afiliado trocou o Pix depois que o repasse foi
-          montado
+          <AlertTriangle className="h-3.5 w-3.5" /> O consultor trocou o Pix depois que o repasse
+          foi montado
         </p>
       ) : null}
       {s.alertas > 0 ? (
@@ -383,7 +383,7 @@ export function TabelaDeSaques({
         </p>
       ) : null}
       {s.afiliado_status !== "active" ? (
-        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Afiliado não está ativo</p>
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">Consultor não está ativo</p>
       ) : null}
     </>
   );
@@ -487,7 +487,7 @@ export function TabelaDeSaques({
             <Table>
               <TableHeader>
                 <TableRow>
-                  {esconderAfiliado ? null : <TableHead>Afiliado</TableHead>}
+                  {esconderAfiliado ? null : <TableHead>Consultor</TableHead>}
                   <TableHead className="text-right">Valor</TableHead>
                   <TableHead>Pix</TableHead>
                   <TableHead>Repasse</TableHead>
@@ -613,9 +613,9 @@ export function TabelaDeSaques({
                 </p>
               ) : (
                 <p>
-                  O valor volta para o saldo do afiliado e entra de novo no próximo dia de repasse.
-                  Ele vê o motivo no portal. Se o motivo for suspeita de fraude, suspenda o afiliado
-                  também — afiliado suspenso não recebe repasse.
+                  O valor volta para o saldo do consultor e entra de novo no próximo dia de repasse.
+                  Ele vê o motivo no portal. Se o motivo for suspeita de fraude, suspenda o
+                  consultor também — consultor suspenso não recebe repasse.
                 </p>
               )}
             </>
@@ -623,7 +623,7 @@ export function TabelaDeSaques({
         }
         motivo={
           d?.acao === "reject"
-            ? { rotulo: "Motivo da recusa (o afiliado vai ler)", minimo: 5, obrigatorio: true }
+            ? { rotulo: "Motivo da recusa (o consultor vai ler)", minimo: 5, obrigatorio: true }
             : d?.acao === "approve"
               ? { rotulo: "Observação interna", minimo: 0, obrigatorio: false }
               : undefined
@@ -695,7 +695,7 @@ export function TabelaDeIndicacoes({
       ) : itens.length === 0 ? (
         <Vazio
           titulo="Nenhuma indicação"
-          texto="Lojas criadas pelo link de um afiliado aparecem aqui."
+          texto="Lojas criadas pelo link de um consultor aparecem aqui."
         />
       ) : (
         <>
@@ -703,7 +703,7 @@ export function TabelaDeIndicacoes({
             <Table>
               <TableHeader>
                 <TableRow>
-                  {esconderAfiliado ? null : <TableHead>Afiliado</TableHead>}
+                  {esconderAfiliado ? null : <TableHead>Consultor</TableHead>}
                   <TableHead>Estabelecimento</TableHead>
                   <TableHead>Código usado</TableHead>
                   <TableHead>Data</TableHead>
@@ -824,8 +824,8 @@ export function TabelaDeIndicacoes({
               </p>
               <p>
                 {mudar.indicacao_ativa
-                  ? "Enquanto cancelada, as próximas faturas pagas desta loja não geram comissão. O que já foi gerado continua como está. O afiliado da loja não muda."
-                  : "As próximas faturas pagas voltam a gerar comissão para este afiliado. Faturas pagas enquanto esteve cancelada não geram nada retroativo."}
+                  ? "Enquanto cancelada, as próximas faturas pagas desta loja não geram comissão. O que já foi gerado continua como está. O consultor da loja não muda."
+                  : "As próximas faturas pagas voltam a gerar comissão para este consultor. Faturas pagas enquanto esteve cancelada não geram nada retroativo."}
               </p>
             </>
           ) : null
@@ -885,7 +885,7 @@ export function ListaDeEventos({
     return (
       <Vazio
         titulo="Nenhum evento"
-        texto="Cada ação do programa de afiliados fica registrada aqui."
+        texto="Cada ação do programa de consultores fica registrada aqui."
       />
     );
   }
@@ -908,7 +908,8 @@ export function ListaDeEventos({
                   <p className="text-xs text-muted-foreground">
                     {esconderAfiliado || !e.afiliado_id ? null : (
                       <>
-                        <LinkDoAfiliado id={e.afiliado_id} nome={e.afiliado ?? "afiliado"} /> ·{" "}
+                        <LinkDoAfiliado id={e.afiliado_id} nome={e.afiliado ?? "consultor"} />{" "}
+                        ·{" "}
                       </>
                     )}
                     {e.admin ? (

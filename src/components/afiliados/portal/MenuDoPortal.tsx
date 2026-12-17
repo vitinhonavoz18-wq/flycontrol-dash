@@ -77,7 +77,7 @@ export function MenuLateral({ nome, aoSair }: { nome: string; aoSair: () => void
       <div className="px-2">
         <LogoDoPortal />
       </div>
-      <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="Menu do parceiro">
+      <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="Menu do consultor">
         {ITENS_DO_MENU.map((item) => {
           const ativo = estaAtivo(caminho, item.to);
           const Icone = item.icone;
@@ -167,7 +167,7 @@ export function MenuDeBaixo({ aoSair }: { aoSair: () => void }) {
       ) : null}
 
       <nav
-        aria-label="Menu do parceiro"
+        aria-label="Menu do consultor"
         className="fixed inset-x-0 bottom-0 z-50 border-t border-white/[0.08] bg-black/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
       >
         <div className="mx-auto grid h-[68px] max-w-lg grid-cols-5">

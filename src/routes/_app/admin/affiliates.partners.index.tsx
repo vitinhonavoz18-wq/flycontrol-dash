@@ -72,7 +72,7 @@ function ListaDeAfiliados() {
       ) : itens.length === 0 ? (
         <Vazio
           titulo={
-            busca || status ? "Nenhum afiliado encontrado" : "Nenhum afiliado cadastrado ainda"
+            busca || status ? "Nenhum consultor encontrado" : "Nenhum consultor cadastrado ainda"
           }
           texto={
             busca || status

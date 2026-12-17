@@ -371,3 +371,61 @@ $function$;
 
 revoke all on function public.afiliado_extrato_da_loja(uuid) from public, anon;
 grant execute on function public.afiliado_extrato_da_loja(uuid) to authenticated, service_role;
+
+-- 9. Atribuição manual com o texto novo ────────────────────────────────────
+--
+-- Mesma regra de antes. Só muda o que a equipe lê: agora existe a troca de
+-- consultor, então a mensagem aponta para ela em vez de dizer "não é
+-- permitido"; e a autoindicação usa a mesma conferência da troca (inclui
+-- CPF/CNPJ).
+
+create or replace function public.afiliado_admin_atribuir_indicacao(
+  p_establishment_id uuid, p_affiliate_id uuid, p_motivo text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_af public.affiliates;
+  v_loja record;
+  v_motivo text := nullif(trim(coalesce(p_motivo, '')), '');
+  v_id uuid;
+begin
+  perform public.afiliado_exigir_admin();
+  if v_motivo is null or length(v_motivo) < 10 then
+    raise exception 'Explique o motivo da atribuição manual (mínimo de 10 letras).';
+  end if;
+  select * into v_af from public.affiliates where id = p_affiliate_id;
+  if not found then
+    raise exception 'Consultor não encontrado.';
+  end if;
+  if v_af.status <> 'active' then
+    raise exception 'Só é possível atribuir a um consultor ativo.';
+  end if;
+  select p.id, p.owner_id into v_loja from public.pizzerias p where p.id = p_establishment_id;
+  if not found then
+    raise exception 'Estabelecimento não encontrado.';
+  end if;
+  if public.afiliado_eh_autoindicacao(v_af.id, p_establishment_id) then
+    raise exception 'O dono desta loja é o próprio consultor: autoindicação não é permitida.';
+  end if;
+  if exists (select 1 from public.affiliate_referrals where establishment_id = p_establishment_id) then
+    raise exception 'Esta loja já tem consultor. Para mudar, use "Trocar consultor" na lista de indicações.';
+  end if;
+
+  insert into public.affiliate_referrals (
+    affiliate_id, customer_user_id, establishment_id, referral_code, referred_at, converted_at
+  ) values (
+    v_af.id, v_loja.owner_id, p_establishment_id, v_af.referral_code, now(), now()
+  )
+  returning id into v_id;
+
+  insert into public.affiliate_events (affiliate_id, admin_id, event_type, metadata)
+  values (v_af.id, auth.uid(), 'REFERRAL_ASSIGNED_MANUALLY',
+          jsonb_build_object('referral_id', v_id, 'establishment_id', p_establishment_id,
+                             'reason', v_motivo));
+  return v_id;
+end;
+$$;

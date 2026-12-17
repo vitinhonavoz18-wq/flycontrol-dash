@@ -50,3 +50,13 @@ describe("antifraude e troca de consultor", () => {
     expect(migracao).toContain("then 'TRANSFERIDA'");
   });
 });
+
+describe("nome do programa nas mensagens do banco", () => {
+  it("frase antiga com 'afiliado' chega na tela como 'consultor'", async () => {
+    const { mensagemDeErro } = await import("./validacao");
+    expect(mensagemDeErro(new Error("Sua conta de afiliado não está ativa."))).toBe(
+      "Sua conta de consultor não está ativa.",
+    );
+    expect(mensagemDeErro(new Error("Afiliado não encontrado."))).toBe("Consultor não encontrado.");
+  });
+});

@@ -122,7 +122,7 @@ function CadastroDeParceiro() {
         <TopoPublico />
         <CaixaDeFormulario
           titulo="Cadastros fechados"
-          texto="O programa de parceiros não está recebendo novos cadastros no momento."
+          texto="O programa de consultores não está recebendo novos cadastros no momento."
         >
           <Link to="/affiliates" className="text-sm text-[#ff8a3d] hover:underline">
             Voltar
@@ -136,7 +136,7 @@ function CadastroDeParceiro() {
     <>
       <TopoPublico />
       <CaixaDeFormulario
-        titulo="Seja parceiro FlyDelivery"
+        titulo="Seja consultor FlyDelivery"
         texto={
           logado ? (
             <>
@@ -161,7 +161,7 @@ function CadastroDeParceiro() {
             </button>
           ) : (
             <>
-              Já é parceiro?{" "}
+              Já é consultor?{" "}
               <Link to="/affiliates/login" className="text-[#ff8a3d] hover:underline">
                 Entrar
               </Link>

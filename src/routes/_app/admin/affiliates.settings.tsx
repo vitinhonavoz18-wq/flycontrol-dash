@@ -175,7 +175,7 @@ function ConfiguracoesDoPrograma() {
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <Label htmlFor="cfg-ativo">Programa de afiliados ativo</Label>
+              <Label htmlFor="cfg-ativo">Programa de consultores ativo</Label>
               <p className="text-xs text-muted-foreground">
                 Desligado: links param de registrar indicações, novos cadastros ficam fechados e
                 faturas pagas não geram comissão nova. O saldo que já foi ganho continua sendo
@@ -190,7 +190,7 @@ function ConfiguracoesDoPrograma() {
           </div>
           <div className="flex items-center justify-between gap-4">
             <div>
-              <Label htmlFor="cfg-aprovacao">Aprovação manual de novos afiliados</Label>
+              <Label htmlFor="cfg-aprovacao">Aprovação manual de novos consultores</Label>
               <p className="text-xs text-muted-foreground">
                 Ligado: todo cadastro fica "em análise" até a equipe aprovar. Desligado: o cadastro
                 já sai ativo.
@@ -301,7 +301,7 @@ function ConfiguracoesDoPrograma() {
             <Erro1 texto={erros.repasse} />
             <p className="text-xs text-muted-foreground">
               Dias do mês (1 a 28, até 4) em que o sistema separa, sozinho, o saldo de cada
-              parceiro. Ex.: 10, 20.
+              consultor. Ex.: 10, 20.
             </p>
           </div>
           <div className="space-y-1.5">

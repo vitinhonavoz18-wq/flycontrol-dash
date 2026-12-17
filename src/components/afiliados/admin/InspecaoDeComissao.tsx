@@ -85,7 +85,7 @@ export function InspecaoDeComissao({ id, aoFechar }: { id: string | null; aoFech
                   : `${porcentagemDeBps(c.commission_bps)} de ${reais(c.eligible_amount_cents)} elegíveis`}
               </p>
               <dl className="mt-3 divide-y">
-                <Linha rotulo="Afiliado">
+                <Linha rotulo="Consultor">
                   {d.afiliado ? (
                     <Link
                       to="/admin/affiliates/partners/$affiliateId"
