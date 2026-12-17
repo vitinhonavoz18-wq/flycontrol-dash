@@ -23,6 +23,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { asBillingDb, type BillingDb } from "./supabaseBridge";
+import { descontoDeIndicacaoCents, descricaoDoDesconto } from "./descontoDeIndicacao";
+import { descontoDeIndicacaoDoBanco } from "./descontoDeIndicacao.server";
 import {
   CHECKOUT_INTENT_TTL_MS,
   checkoutReturnUrl,
@@ -245,7 +247,13 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
         "A tabela de preços está sendo atualizada. Tente novamente em alguns minutos.",
       );
     }
-    const amountCents = Number(version.monthly_fee_cents);
+    // Desconto de indicação de consultor (nasce desligado: o banco responde 0
+    // e o valor fica o preço cheio). Quando ligado, o link da InfinityPay já
+    // sai com o valor descontado, e a intenção guarda quanto foi descontado.
+    const precoCheioCents = Number(version.monthly_fee_cents);
+    const descontoBps = await descontoDeIndicacaoDoBanco(db, company.id, target);
+    const descontoCents = descontoDeIndicacaoCents(precoCheioCents, descontoBps);
+    const amountCents = precoCheioCents - descontoCents;
 
     const token = generateIntentToken();
     const tokenHash = await hashIntentToken(token);
@@ -299,9 +307,10 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
       orderNsu: intentId,
       amountCents,
       description:
-        target === "premium_anual"
+        (target === "premium_anual"
           ? `FlyDelivery - Premium Anual (12 meses) - ${company.name}`
-          : `FlyDelivery - Premium Mensal - ${company.name}`,
+          : `FlyDelivery - Premium Mensal - ${company.name}`) +
+        (descontoCents > 0 ? ` - ${descricaoDoDesconto(descontoBps)}` : ""),
       redirectUrl: checkoutReturnUrl(publicUrl, target),
       webhookUrl: infinityPayWebhookUrl(publicUrl),
     });
@@ -323,6 +332,9 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
       previous_plan_code: sub?.plans?.code ?? null,
       created_by: context.userId,
       expected_amount_cents: amountCents,
+      // A coluna só é enviada quando há desconto: com o desconto desligado o
+      // registro fica idêntico ao de antes.
+      ...(descontoCents > 0 ? { referral_discount_cents: descontoCents } : {}),
       checkout_url: link.url,
       expires_at: new Date(nowMs + CHECKOUT_INTENT_TTL_MS).toISOString(),
     });
@@ -342,6 +354,9 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
           checkout_intent_id: intentId,
           plan_code: target,
           amount_cents: amountCents,
+          ...(descontoCents > 0
+            ? { full_price_cents: precoCheioCents, referral_discount_cents: descontoCents }
+            : {}),
           interval_months: catalog.billingIntervalMonths,
           // Registro do consentimento: o cliente marcou que leu valor,
           // período e regra de renovação antes de ir pagar.

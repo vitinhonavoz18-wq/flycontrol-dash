@@ -41,6 +41,8 @@ import { provisionAndForget } from "@/lib/provisioning/ensureProvisioned.server"
 import { isSignupDebugEnabled, withDiagnostics } from "./diagnostics";
 import { checkAndRecordSignupAttempt, currentRequestIp } from "./rateLimit.server";
 import { converterIndicacaoDoCadastro } from "@/lib/afiliados/conversao.server";
+import { descontoDeIndicacaoCents, descricaoDoDesconto } from "@/lib/billing/descontoDeIndicacao";
+import { descontoDeIndicacaoDoBanco } from "@/lib/billing/descontoDeIndicacao.server";
 import { TERMS_VERSION } from "@/lib/legal/terms";
 import {
   hasErrors,
@@ -115,6 +117,8 @@ async function insertCheckoutIntent(params: {
   checkoutUrl: string;
   expiresAt: string;
   priceVersionId?: string | null;
+  /** Desconto de indicação de consultor já abatido de `amountCents`. */
+  referralDiscountCents?: number;
 }): Promise<boolean> {
   const row: Record<string, unknown> = {
     token_hash: params.tokenHash,
@@ -131,6 +135,10 @@ async function insertCheckoutIntent(params: {
   // Só grava quando conhecida: a coluna nasce na migration de 15/10. Antes
   // dela aplicada, mandar o campo faria a gravação inteira falhar.
   if (params.priceVersionId) row.plan_price_version_id = params.priceVersionId;
+  // Mesmo cuidado: a coluna do desconto só vai quando houve desconto.
+  if (params.referralDiscountCents && params.referralDiscountCents > 0) {
+    row.referral_discount_cents = params.referralDiscountCents;
+  }
 
   try {
     const { error } = await asBillingDb(supabaseAdmin)
@@ -173,7 +181,13 @@ async function createCheckoutIntent(
   planCode: PlanCode,
   companyId: string,
   subscriptionId: string | null,
-  contracted?: { amountCents: number; priceVersionId: string },
+  contracted?: {
+    amountCents: number;
+    priceVersionId: string;
+    /** Desconto de indicação já abatido de `amountCents` (0 = sem desconto). */
+    referralDiscountCents?: number;
+    referralDiscountBps?: number;
+  },
 ): Promise<{ url: string; token: string } | null> {
   // Com assinatura criada, o valor cobrado é o da versão de preço que ELA
   // contratou — a mesma que vai valer nas renovações. Assim o que se paga
@@ -196,7 +210,11 @@ async function createCheckoutIntent(
     const link = await createInfinityPayCheckoutLink({
       orderNsu: intentId,
       amountCents,
-      description: `FlyDelivery - plano ${PLAN_PRICING[planCode].name}`,
+      description:
+        `FlyDelivery - plano ${PLAN_PRICING[planCode].name}` +
+        (contracted?.referralDiscountCents && contracted.referralDiscountBps
+          ? ` - ${descricaoDoDesconto(contracted.referralDiscountBps)}`
+          : ""),
       redirectUrl: checkoutReturnUrl(publicUrl, planCode),
       webhookUrl: infinityPayWebhookUrl(publicUrl),
     });
@@ -212,6 +230,7 @@ async function createCheckoutIntent(
         checkoutUrl: link.url,
         expiresAt,
         priceVersionId: contracted?.priceVersionId ?? null,
+        referralDiscountCents: contracted?.referralDiscountCents,
       });
       if (inserted) return { url: link.url, token };
       // Falhou ao gravar a intenção com o link já criado: cai para o modo
@@ -236,6 +255,7 @@ async function createCheckoutIntent(
     checkoutUrl: config.url,
     expiresAt,
     priceVersionId: contracted?.priceVersionId ?? null,
+    referralDiscountCents: contracted?.referralDiscountCents,
   });
   return inserted ? { url: config.url, token } : null;
 }
@@ -704,18 +724,35 @@ export const createAccount = createServerFn({ method: "POST" })
         // equipe concluir à mão do que dizer que está pronto sem estar.
       }
 
-      return await concluir({
+      // Premium: a indicação do consultor é registrada ANTES de montar o link
+      // de pagamento, para o desconto de indicação (quando ligado) já sair no
+      // valor do link. Daqui para frente nada desfaz o cadastro: se o link não
+      // puder ser criado, a loja fica "aguardando ativação" com a equipe.
+      await converterIndicacaoDoCadastro({
+        companyId: lojaCriada,
+        ownerUserId: userId,
+        ownerEmail: email,
+      });
+      const precoCheioCents = Number(
+        (priceVersion as { monthly_fee_cents?: number }).monthly_fee_cents,
+      );
+      // Nasce desligado: com a chave desligada o banco responde 0.
+      const descontoBps = await descontoDeIndicacaoDoBanco(db, companyId, planCode);
+      const descontoCents = descontoDeIndicacaoCents(precoCheioCents, descontoBps);
+      return {
         companyId,
         companyName: company.name,
         planCode,
         subscriptionStatus: "pending_activation",
         checkout: await createCheckoutIntent(planCode, companyId, subscriptionId, {
-          amountCents: Number((priceVersion as { monthly_fee_cents?: number }).monthly_fee_cents),
+          amountCents: precoCheioCents - descontoCents,
           priceVersionId: (priceVersion as { id: string }).id,
+          referralDiscountCents: descontoCents,
+          referralDiscountBps: descontoBps,
         }),
         trial: null,
         trialDenied: TRIAL_DENIAL_MESSAGES[trial.reason],
-      });
+      };
     } catch (err) {
       // Erro já tratado acima relança com mensagem própria; qualquer outro
       // ainda precisa desfazer o que foi criado.

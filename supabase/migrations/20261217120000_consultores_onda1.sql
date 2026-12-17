@@ -103,3 +103,104 @@ begin
   return jsonb_build_object('total', v_total, 'pagina', v_pag, 'por_pagina', v_por, 'itens', v_itens);
 end;
 $$;
+
+-- 3. Desconto no Premium para quem vem pelo link de um consultor ──────────
+--
+-- NASCE DESLIGADO. Liga-se só por decisão do dono do programa, mudando
+-- `referral_premium_discount_enabled` para true. Enquanto desligado, a
+-- função abaixo responde 0 e toda cobrança sai com o preço cheio.
+--
+--   referral_premium_discount_bps      quanto (4000 = 40%)
+--   referral_premium_discount_charges  em quantas cobranças do Premium vale
+--                                      (1 = só a primeira; nulo = sempre)
+--
+-- O desconto incide só no valor fixo do Premium (mensalidade ou anuidade).
+-- A comissão do consultor sai do que a loja de fato pagou — já com desconto.
+
+alter table public.affiliate_settings
+  add column if not exists referral_premium_discount_enabled boolean not null default false,
+  add column if not exists referral_premium_discount_bps integer not null default 4000,
+  add column if not exists referral_premium_discount_charges integer default 1;
+
+alter table public.affiliate_settings
+  drop constraint if exists affiliate_settings_referral_premium_discount_bps_check;
+alter table public.affiliate_settings
+  add constraint affiliate_settings_referral_premium_discount_bps_check
+  check (referral_premium_discount_bps between 0 and 10000);
+alter table public.affiliate_settings
+  drop constraint if exists affiliate_settings_referral_premium_discount_charges_check;
+alter table public.affiliate_settings
+  add constraint affiliate_settings_referral_premium_discount_charges_check
+  check (referral_premium_discount_charges is null or referral_premium_discount_charges > 0);
+
+-- Quanto de desconto de indicação o link de pagamento já levou. Zero para
+-- todo pagamento sem desconto (inclusive todos os de antes desta mudança).
+alter table public.checkout_intents
+  add column if not exists referral_discount_cents bigint not null default 0;
+alter table public.checkout_intents
+  drop constraint if exists checkout_intents_referral_discount_cents_check;
+alter table public.checkout_intents
+  add constraint checkout_intents_referral_discount_cents_check
+  check (referral_discount_cents >= 0);
+
+-- Esta loja tem direito ao desconto neste plano, agora? Responde em
+-- pontos-base (0 = não). Só o servidor chama (cadastro, contratação pelo
+-- painel e fechamento do ciclo).
+create or replace function public.afiliado_desconto_premium(p_company_id uuid, p_plan_code text)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_ligado boolean;
+  v_bps integer;
+  v_vezes integer;
+  v_usados integer;
+begin
+  select referral_premium_discount_enabled, referral_premium_discount_bps, referral_premium_discount_charges
+    into v_ligado, v_bps, v_vezes
+  from public.affiliate_settings
+  where id;
+
+  if not coalesce(v_ligado, false) or coalesce(v_bps, 0) <= 0 then
+    return 0;
+  end if;
+  if coalesce(p_plan_code, '') not in ('premium', 'premium_anual') then
+    return 0;
+  end if;
+  -- Só a loja que veio pelo link de um consultor, com a indicação valendo.
+  if not exists (
+    select 1 from public.affiliate_referrals r
+    where r.establishment_id = p_company_id and r.status = 'active'
+  ) then
+    return 0;
+  end if;
+
+  if v_vezes is not null then
+    select
+      (select count(*) from public.invoices i
+        where i.company_id = p_company_id
+          and i.status <> 'canceled'
+          and exists (
+            select 1 from public.invoice_items ii
+            where ii.invoice_id = i.id
+              and ii.item_type = 'discount'
+              and ii.metadata->>'origem' = 'indicacao_consultor'))
+      + (select count(*) from public.checkout_intents c
+          where c.company_id = p_company_id
+            and c.status = 'confirmed'
+            and c.referral_discount_cents > 0)
+    into v_usados;
+    if v_usados >= v_vezes then
+      return 0;
+    end if;
+  end if;
+
+  return least(v_bps, 10000);
+end;
+$$;
+
+revoke all on function public.afiliado_desconto_premium(uuid, text) from public, anon, authenticated;
+grant execute on function public.afiliado_desconto_premium(uuid, text) to service_role;
