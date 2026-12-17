@@ -25,6 +25,7 @@ import {
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { NotificationsProvider } from "@/components/notifications/NotificationsProvider";
 import { CapturaDeIndicacao } from "@/components/afiliados/CapturaDeIndicacao";
+import { DestinoDoLinkDeEntrada } from "@/components/afiliados/DestinoDoLinkDeEntrada";
 import { LembreteDeRepasses } from "@/components/afiliados/admin/LembreteDeRepasses";
 import { BRAND } from "@/lib/brand";
 
@@ -210,6 +211,7 @@ function RootComponent() {
           <ServiceWorkerRegistration />
           {/* Link de afiliado (?ref=CODIGO) em qualquer página do site. */}
           <CapturaDeIndicacao />
+          <DestinoDoLinkDeEntrada />
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
