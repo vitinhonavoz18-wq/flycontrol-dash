@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ChevronRight, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   Carregando,
@@ -45,7 +45,10 @@ function Indicacoes() {
 
   return (
     <div>
-      <TituloDaPagina titulo="Indicações" texto="Restaurantes que criaram a conta pelo seu link." />
+      <TituloDaPagina
+        titulo="Minhas lojas"
+        texto="Restaurantes que criaram a conta pelo seu link. Toque numa loja para ver o extrato dela."
+      />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <label className="relative min-w-0 flex-1">
@@ -108,7 +111,13 @@ function Indicacoes() {
                 {consulta.data.itens.map((i) => (
                   <tr key={i.id} className="border-b border-white/[0.05] last:border-0">
                     <td className="max-w-[18rem] truncate px-5 py-4 font-medium text-white">
-                      {i.loja}
+                      <Link
+                        to="/affiliates/dashboard/lojas/$referralId"
+                        params={{ referralId: i.id }}
+                        className="hover:text-[#ff8a3d] hover:underline"
+                      >
+                        {i.loja}
+                      </Link>
                     </td>
                     <td className="px-5 py-4 text-white/65 tabular-nums">{dataCurta(i.data)}</td>
                     <td className="px-5 py-4">
@@ -133,32 +142,41 @@ function Indicacoes() {
           {/* Celular: um cartão por loja, sem rolagem de lado. */}
           <ul className="space-y-3 md:hidden">
             {consulta.data.itens.map((i) => (
-              <li key={i.id} className="rounded-[16px] border border-white/[0.08] bg-[#0a0a0a] p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <p className="min-w-0 break-words font-medium text-white">{i.loja}</p>
-                  <Selo tom={SITUACAO_DA_LOJA[i.situacao].tom}>
-                    {SITUACAO_DA_LOJA[i.situacao].rotulo}
-                  </Selo>
-                </div>
-                <p className="mt-1 text-xs text-white/45">Indicado em {dataCurta(i.data)}</p>
-                <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-white/[0.06] pt-3">
-                  <div>
-                    <dt className="text-[11px] uppercase tracking-[0.1em] text-white/40">
-                      Receita elegível
-                    </dt>
-                    <dd className="mt-0.5 text-sm text-white/85 tabular-nums">
-                      {reais(i.receita_cents)}
-                    </dd>
+              <li key={i.id}>
+                <Link
+                  to="/affiliates/dashboard/lojas/$referralId"
+                  params={{ referralId: i.id }}
+                  className="block rounded-[16px] border border-white/[0.08] bg-[#0a0a0a] p-4 active:bg-white/[0.04]"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="min-w-0 break-words font-medium text-white">{i.loja}</p>
+                    <Selo tom={SITUACAO_DA_LOJA[i.situacao].tom}>
+                      {SITUACAO_DA_LOJA[i.situacao].rotulo}
+                    </Selo>
                   </div>
-                  <div className="text-right">
-                    <dt className="text-[11px] uppercase tracking-[0.1em] text-white/40">
-                      Comissão
-                    </dt>
-                    <dd className="mt-0.5 text-sm font-semibold text-white tabular-nums">
-                      {reais(i.comissao_cents)}
-                    </dd>
-                  </div>
-                </dl>
+                  <p className="mt-1 text-xs text-white/45">Indicado em {dataCurta(i.data)}</p>
+                  <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-white/[0.06] pt-3">
+                    <div>
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-white/40">
+                        Receita elegível
+                      </dt>
+                      <dd className="mt-0.5 text-sm text-white/85 tabular-nums">
+                        {reais(i.receita_cents)}
+                      </dd>
+                    </div>
+                    <div className="text-right">
+                      <dt className="text-[11px] uppercase tracking-[0.1em] text-white/40">
+                        Comissão
+                      </dt>
+                      <dd className="mt-0.5 text-sm font-semibold text-white tabular-nums">
+                        {reais(i.comissao_cents)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="mt-3 flex items-center justify-end gap-1 text-xs font-medium text-[#ff8a3d]">
+                    Ver extrato <ChevronRight className="size-3.5" />
+                  </p>
+                </Link>
               </li>
             ))}
           </ul>

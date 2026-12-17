@@ -5,6 +5,7 @@ import { LogoDoPortal } from "@/components/afiliados/portal/Casca";
 import { EstadoDaConta } from "@/components/afiliados/portal/EstadoDaConta";
 import { PerfilContexto } from "@/components/afiliados/portal/perfilContexto";
 import { MenuDeBaixo, MenuLateral } from "@/components/afiliados/portal/MenuDoPortal";
+import { SinoDeAvisos } from "@/components/afiliados/portal/SinoDeAvisos";
 import { Carregando, Erro } from "@/components/afiliados/portal/Pecas";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
@@ -96,8 +97,12 @@ function PainelDoParceiro() {
         <MenuLateral nome={dados.nome} aoSair={sair} />
         <main className="min-w-0 flex-1 px-4 pb-[calc(96px+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
           <div className="mx-auto w-full max-w-6xl">
-            <div className="mb-5 lg:hidden">
+            <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
               <LogoDoPortal />
+              <SinoDeAvisos />
+            </div>
+            <div className="mb-2 hidden justify-end lg:flex">
+              <SinoDeAvisos />
             </div>
             <Outlet />
           </div>

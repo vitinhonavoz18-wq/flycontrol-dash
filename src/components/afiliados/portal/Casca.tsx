@@ -41,10 +41,14 @@ export function CascaDoPortal({ children }: { children: ReactNode }) {
 
 export function LogoDoPortal({ para = "/affiliates" }: { para?: string }) {
   return (
-    <Link to={para} className="flex items-center gap-2.5" aria-label="FlyDelivery Parceiros">
-      <BrandLogo tone="onDark" className="h-8" eager />
-      <span className="hidden rounded-full border border-[#ff5a00]/30 bg-[#ff5a00]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#ff8a3d] min-[380px]:inline">
-        Parceiros
+    <Link
+      to={para}
+      className="flex min-w-0 items-center gap-2.5"
+      aria-label="FlyDelivery Consultor"
+    >
+      <BrandLogo tone="onDark" className="h-7 shrink sm:h-8" eager />
+      <span className="hidden shrink-0 rounded-full border border-[#ff5a00]/30 bg-[#ff5a00]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#ff8a3d] min-[400px]:inline">
+        Consultor
       </span>
     </Link>
   );

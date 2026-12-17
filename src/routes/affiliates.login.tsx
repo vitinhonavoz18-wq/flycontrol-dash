@@ -7,6 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { WHATSAPP_LINK } from "@/lib/landing/contato";
 import { validateEmail } from "@/lib/signup/validation";
+import {
+  CHAVE_DESTINO_DO_LINK,
+  DESTINO_DO_CONSULTOR,
+  bilheteDoLink,
+} from "@/lib/afiliados/entrarSemSenha";
 
 export const Route = createFileRoute("/affiliates/login")({ component: EntrarComoParceiro });
 
@@ -17,7 +22,7 @@ export const Route = createFileRoute("/affiliates/login")({ component: EntrarCom
 function EntrarComoParceiro() {
   const { signIn } = useAuth();
   const nav = useNavigate();
-  const [modo, setModo] = useState<"entrar" | "esqueci">("entrar");
+  const [modo, setModo] = useState<"entrar" | "esqueci" | "semSenha">("entrar");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -48,26 +53,51 @@ function EntrarComoParceiro() {
       return;
     }
     setEnviando(true);
-    await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: `${window.location.origin}/affiliates/reset-password`,
-    });
+    const endereco = email.trim().toLowerCase();
+    if (modo === "semSenha") {
+      try {
+        localStorage.setItem(CHAVE_DESTINO_DO_LINK, bilheteDoLink());
+      } catch {
+        // Sem armazenamento: o link ainda funciona, só pode cair no início do site.
+      }
+      // Só para quem JÁ tem conta: o link nunca cria cadastro novo.
+      await supabase.auth.signInWithOtp({
+        email: endereco,
+        options: {
+          shouldCreateUser: false,
+          emailRedirectTo: `${window.location.origin}${DESTINO_DO_CONSULTOR}`,
+        },
+      });
+    } else {
+      await supabase.auth.resetPasswordForEmail(endereco, {
+        redirectTo: `${window.location.origin}/affiliates/reset-password`,
+      });
+    }
     setEnviando(false);
     // Mesma resposta exista ou não a conta: senão esta tela viraria um
     // jeito de descobrir quem tem cadastro.
     setLinkEnviado(true);
   }
 
-  if (modo === "esqueci") {
+  if (modo !== "entrar") {
+    const semSenha = modo === "semSenha";
     return (
       <>
         <TopoPublico />
         <CaixaDeFormulario
-          titulo="Recuperar senha"
-          texto="Enviamos um link para você criar uma senha nova."
+          titulo={semSenha ? "Entrar sem senha" : "Recuperar senha"}
+          texto={
+            semSenha
+              ? "Enviamos um link para o seu e-mail. Toque nele e você entra direto no app."
+              : "Enviamos um link para você criar uma senha nova."
+          }
           rodape={
             <button
               type="button"
-              onClick={() => setModo("entrar")}
+              onClick={() => {
+                setModo("entrar");
+                setLinkEnviado(false);
+              }}
               className="text-[#ff8a3d] hover:underline"
             >
               Voltar para entrar
@@ -107,7 +137,7 @@ function EntrarComoParceiro() {
                 />
               </Campo>
               <BotaoPrincipal type="submit" disabled={enviando} className="w-full">
-                {enviando ? "Enviando..." : "Enviar link"}
+                {enviando ? "Enviando..." : semSenha ? "Enviar link de entrada" : "Enviar link"}
               </BotaoPrincipal>
             </form>
           )}
@@ -121,10 +151,10 @@ function EntrarComoParceiro() {
       <TopoPublico />
       <CaixaDeFormulario
         titulo="Entrar"
-        texto="Acesse seu painel de parceiro."
+        texto="Acesse seu painel de consultor FlyDelivery."
         rodape={
           <>
-            Ainda não é parceiro?{" "}
+            Ainda não é consultor?{" "}
             <Link to="/affiliates/register" className="text-[#ff8a3d] hover:underline">
               Cadastre-se
             </Link>
@@ -163,6 +193,19 @@ function EntrarComoParceiro() {
           <BotaoPrincipal type="submit" disabled={enviando} className="w-full">
             {enviando ? "Entrando..." : "Entrar"}
           </BotaoPrincipal>
+          <button
+            type="button"
+            onClick={() => {
+              setModo("semSenha");
+              setLinkEnviado(false);
+            }}
+            className="h-12 w-full rounded-full border border-white/15 text-sm font-medium text-white hover:bg-white/5"
+          >
+            Entrar sem senha (link no e-mail)
+          </button>
+          <p className="text-center text-xs text-white/45">
+            Depois de entrar, você continua conectado neste aparelho.
+          </p>
         </form>
       </CaixaDeFormulario>
     </>

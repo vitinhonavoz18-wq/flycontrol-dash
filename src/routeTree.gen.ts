@@ -73,6 +73,7 @@ import { Route as AppInventoryRecipesRouteImport } from './routes/_app/inventory
 import { Route as AppInventoryReportsRouteImport } from './routes/_app/inventory.reports'
 import { Route as AppInventorySuppliersRouteImport } from './routes/_app/inventory.suppliers'
 import { Route as AffiliatesDashboardIndexRouteImport } from './routes/affiliates.dashboard.index'
+import { Route as AffiliatesDashboardAvisosRouteImport } from './routes/affiliates.dashboard.avisos'
 import { Route as AffiliatesDashboardCommissionsRouteImport } from './routes/affiliates.dashboard.commissions'
 import { Route as AffiliatesDashboardMaterialsRouteImport } from './routes/affiliates.dashboard.materials'
 import { Route as AffiliatesDashboardReferralsRouteImport } from './routes/affiliates.dashboard.referrals'
@@ -113,6 +114,7 @@ import { Route as AppAdminAffiliatesCommissionsRouteImport } from './routes/_app
 import { Route as AppAdminAffiliatesReferralsRouteImport } from './routes/_app/admin/affiliates.referrals'
 import { Route as AppAdminAffiliatesSettingsRouteImport } from './routes/_app/admin/affiliates.settings'
 import { Route as AppAdminAffiliatesWithdrawalsRouteImport } from './routes/_app/admin/affiliates.withdrawals'
+import { Route as AffiliatesDashboardLojasReferralIdRouteImport } from './routes/affiliates.dashboard.lojas.$referralId'
 import { Route as ApiCrmOrderNotificationsResultRouteImport } from './routes/api/crm.order-notifications.result'
 import { Route as ApiCrmOutboxResultRouteImport } from './routes/api/crm.outbox.result'
 import { Route as ApiFlydeliveryPagamentosConciliarRouteImport } from './routes/api/flydelivery.pagamentos.conciliar'
@@ -449,6 +451,12 @@ const AffiliatesDashboardIndexRoute =
     path: '/',
     getParentRoute: () => AffiliatesDashboardRoute,
   } as any)
+const AffiliatesDashboardAvisosRoute =
+  AffiliatesDashboardAvisosRouteImport.update({
+    id: '/avisos',
+    path: '/avisos',
+    getParentRoute: () => AffiliatesDashboardRoute,
+  } as any)
 const AffiliatesDashboardCommissionsRoute =
   AffiliatesDashboardCommissionsRouteImport.update({
     id: '/commissions',
@@ -663,6 +671,12 @@ const AppAdminAffiliatesWithdrawalsRoute =
     path: '/withdrawals',
     getParentRoute: () => AppAdminAffiliatesRoute,
   } as any)
+const AffiliatesDashboardLojasReferralIdRoute =
+  AffiliatesDashboardLojasReferralIdRouteImport.update({
+    id: '/lojas/$referralId',
+    path: '/lojas/$referralId',
+    getParentRoute: () => AffiliatesDashboardRoute,
+  } as any)
 const ApiCrmOrderNotificationsResultRoute =
   ApiCrmOrderNotificationsResultRouteImport.update({
     id: '/result',
@@ -797,6 +811,7 @@ export interface FileRoutesByFullPath {
   '/inventory/recipes': typeof AppInventoryRecipesRoute
   '/inventory/reports': typeof AppInventoryReportsRoute
   '/inventory/suppliers': typeof AppInventorySuppliersRoute
+  '/affiliates/dashboard/avisos': typeof AffiliatesDashboardAvisosRoute
   '/affiliates/dashboard/commissions': typeof AffiliatesDashboardCommissionsRoute
   '/affiliates/dashboard/materials': typeof AffiliatesDashboardMaterialsRoute
   '/affiliates/dashboard/referrals': typeof AffiliatesDashboardReferralsRoute
@@ -839,6 +854,7 @@ export interface FileRoutesByFullPath {
   '/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
   '/api/flydelivery/pagamentos/conciliar': typeof ApiFlydeliveryPagamentosConciliarRoute
@@ -910,6 +926,7 @@ export interface FileRoutesByTo {
   '/inventory/recipes': typeof AppInventoryRecipesRoute
   '/inventory/reports': typeof AppInventoryReportsRoute
   '/inventory/suppliers': typeof AppInventorySuppliersRoute
+  '/affiliates/dashboard/avisos': typeof AffiliatesDashboardAvisosRoute
   '/affiliates/dashboard/commissions': typeof AffiliatesDashboardCommissionsRoute
   '/affiliates/dashboard/materials': typeof AffiliatesDashboardMaterialsRoute
   '/affiliates/dashboard/referrals': typeof AffiliatesDashboardReferralsRoute
@@ -952,6 +969,7 @@ export interface FileRoutesByTo {
   '/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
   '/api/flydelivery/pagamentos/conciliar': typeof ApiFlydeliveryPagamentosConciliarRoute
@@ -1030,6 +1048,7 @@ export interface FileRoutesById {
   '/_app/inventory/recipes': typeof AppInventoryRecipesRoute
   '/_app/inventory/reports': typeof AppInventoryReportsRoute
   '/_app/inventory/suppliers': typeof AppInventorySuppliersRoute
+  '/affiliates/dashboard/avisos': typeof AffiliatesDashboardAvisosRoute
   '/affiliates/dashboard/commissions': typeof AffiliatesDashboardCommissionsRoute
   '/affiliates/dashboard/materials': typeof AffiliatesDashboardMaterialsRoute
   '/affiliates/dashboard/referrals': typeof AffiliatesDashboardReferralsRoute
@@ -1072,6 +1091,7 @@ export interface FileRoutesById {
   '/_app/admin/affiliates/referrals': typeof AppAdminAffiliatesReferralsRoute
   '/_app/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/_app/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
   '/api/flydelivery/pagamentos/conciliar': typeof ApiFlydeliveryPagamentosConciliarRoute
@@ -1150,6 +1170,7 @@ export interface FileRouteTypes {
     | '/inventory/recipes'
     | '/inventory/reports'
     | '/inventory/suppliers'
+    | '/affiliates/dashboard/avisos'
     | '/affiliates/dashboard/commissions'
     | '/affiliates/dashboard/materials'
     | '/affiliates/dashboard/referrals'
@@ -1192,6 +1213,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/referrals'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
+    | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
     | '/api/flydelivery/pagamentos/conciliar'
@@ -1263,6 +1285,7 @@ export interface FileRouteTypes {
     | '/inventory/recipes'
     | '/inventory/reports'
     | '/inventory/suppliers'
+    | '/affiliates/dashboard/avisos'
     | '/affiliates/dashboard/commissions'
     | '/affiliates/dashboard/materials'
     | '/affiliates/dashboard/referrals'
@@ -1305,6 +1328,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/referrals'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
+    | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
     | '/api/flydelivery/pagamentos/conciliar'
@@ -1382,6 +1406,7 @@ export interface FileRouteTypes {
     | '/_app/inventory/recipes'
     | '/_app/inventory/reports'
     | '/_app/inventory/suppliers'
+    | '/affiliates/dashboard/avisos'
     | '/affiliates/dashboard/commissions'
     | '/affiliates/dashboard/materials'
     | '/affiliates/dashboard/referrals'
@@ -1424,6 +1449,7 @@ export interface FileRouteTypes {
     | '/_app/admin/affiliates/referrals'
     | '/_app/admin/affiliates/settings'
     | '/_app/admin/affiliates/withdrawals'
+    | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
     | '/api/flydelivery/pagamentos/conciliar'
@@ -1950,6 +1976,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AffiliatesDashboardIndexRouteImport
       parentRoute: typeof AffiliatesDashboardRoute
     }
+    '/affiliates/dashboard/avisos': {
+      id: '/affiliates/dashboard/avisos'
+      path: '/avisos'
+      fullPath: '/affiliates/dashboard/avisos'
+      preLoaderRoute: typeof AffiliatesDashboardAvisosRouteImport
+      parentRoute: typeof AffiliatesDashboardRoute
+    }
     '/affiliates/dashboard/commissions': {
       id: '/affiliates/dashboard/commissions'
       path: '/commissions'
@@ -2230,6 +2263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAffiliatesWithdrawalsRouteImport
       parentRoute: typeof AppAdminAffiliatesRoute
     }
+    '/affiliates/dashboard/lojas/$referralId': {
+      id: '/affiliates/dashboard/lojas/$referralId'
+      path: '/lojas/$referralId'
+      fullPath: '/affiliates/dashboard/lojas/$referralId'
+      preLoaderRoute: typeof AffiliatesDashboardLojasReferralIdRouteImport
+      parentRoute: typeof AffiliatesDashboardRoute
+    }
     '/api/crm/order-notifications/result': {
       id: '/api/crm/order-notifications/result'
       path: '/result'
@@ -2455,21 +2495,26 @@ const AppRouteChildren: AppRouteChildren = {
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface AffiliatesDashboardRouteChildren {
+  AffiliatesDashboardAvisosRoute: typeof AffiliatesDashboardAvisosRoute
   AffiliatesDashboardCommissionsRoute: typeof AffiliatesDashboardCommissionsRoute
   AffiliatesDashboardMaterialsRoute: typeof AffiliatesDashboardMaterialsRoute
   AffiliatesDashboardReferralsRoute: typeof AffiliatesDashboardReferralsRoute
   AffiliatesDashboardSettingsRoute: typeof AffiliatesDashboardSettingsRoute
   AffiliatesDashboardWithdrawalsRoute: typeof AffiliatesDashboardWithdrawalsRoute
   AffiliatesDashboardIndexRoute: typeof AffiliatesDashboardIndexRoute
+  AffiliatesDashboardLojasReferralIdRoute: typeof AffiliatesDashboardLojasReferralIdRoute
 }
 
 const AffiliatesDashboardRouteChildren: AffiliatesDashboardRouteChildren = {
+  AffiliatesDashboardAvisosRoute: AffiliatesDashboardAvisosRoute,
   AffiliatesDashboardCommissionsRoute: AffiliatesDashboardCommissionsRoute,
   AffiliatesDashboardMaterialsRoute: AffiliatesDashboardMaterialsRoute,
   AffiliatesDashboardReferralsRoute: AffiliatesDashboardReferralsRoute,
   AffiliatesDashboardSettingsRoute: AffiliatesDashboardSettingsRoute,
   AffiliatesDashboardWithdrawalsRoute: AffiliatesDashboardWithdrawalsRoute,
   AffiliatesDashboardIndexRoute: AffiliatesDashboardIndexRoute,
+  AffiliatesDashboardLojasReferralIdRoute:
+    AffiliatesDashboardLojasReferralIdRoute,
 }
 
 const AffiliatesDashboardRouteWithChildren =

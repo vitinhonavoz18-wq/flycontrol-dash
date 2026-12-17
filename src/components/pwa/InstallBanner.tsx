@@ -1,47 +1,11 @@
 import { useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { Download, X, Share } from "lucide-react";
-
-type BIPEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
-
-let deferredPrompt: BIPEvent | null = null;
-
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredPrompt = e as BIPEvent;
-    try {
-      sessionStorage.setItem("pwa_install_available", "true");
-    } catch {}
-    window.dispatchEvent(new Event("pwa-installable"));
-    console.log("[PWA] beforeinstallprompt captured");
-  });
-  window.addEventListener("appinstalled", () => {
-    deferredPrompt = null;
-    try {
-      sessionStorage.removeItem("pwa_install_available");
-      localStorage.setItem("pwa_installed", "1");
-    } catch {}
-    console.log("[PWA] appinstalled");
-  });
-}
-
-function detect() {
-  if (typeof window === "undefined") {
-    return { isStandalone: false, isMobile: false, isIOS: false };
-  }
-  const isStandalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    // @ts-expect-error iOS Safari
-    window.navigator.standalone === true;
-  const ua = navigator.userAgent || "";
-  const isMobile = window.innerWidth < 768 || /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
-  const isIOS = /iPad|iPhone|iPod/.test(ua) && !("MSStream" in window);
-  return { isStandalone, isMobile, isIOS };
-}
+import {
+  ambienteDoAparelho as detect,
+  pedirInstalacao,
+  podeInstalarAgora,
+} from "@/lib/pwa/instalacao";
 
 export function InstallBanner() {
   const [mounted, setMounted] = useState(false);
@@ -55,8 +19,10 @@ export function InstallBanner() {
     setEnv(detect());
     try {
       setDismissed(sessionStorage.getItem("pwa_install_dismissed") === "1");
-      setHasPrompt(!!deferredPrompt || sessionStorage.getItem("pwa_install_available") === "true");
-    } catch {}
+      setHasPrompt(podeInstalarAgora());
+    } catch {
+      // Navegador sem armazenamento: segue sem guardar.
+    }
 
     const onInstallable = () => setHasPrompt(true);
     const onResize = () => setEnv(detect());
@@ -64,7 +30,16 @@ export function InstallBanner() {
     window.addEventListener("resize", onResize);
 
     const { isStandalone, isMobile, isIOS } = detect();
-    console.log("[PWA] standalone:", isStandalone, "mobile:", isMobile, "ios:", isIOS, "prompt:", !!deferredPrompt);
+    console.log(
+      "[PWA] standalone:",
+      isStandalone,
+      "mobile:",
+      isMobile,
+      "ios:",
+      isIOS,
+      "prompt:",
+      podeInstalarAgora(),
+    );
 
     return () => {
       window.removeEventListener("pwa-installable", onInstallable);
@@ -73,9 +48,8 @@ export function InstallBanner() {
   }, []);
 
   if (!mounted || dismissed) return null;
-  // O portal de parceiros não oferece o app: instalar dali abriria o painel
-  // do RESTAURANTE, que o parceiro não usa — e o aviso cobriria o menu de
-  // baixo do portal.
+  // Na área do consultor quem oferece a instalação é o cartão do próprio
+  // portal (app "FlyDelivery Consultor"); este aviso cobriria o menu de baixo.
   if (caminho.startsWith("/affiliates")) return null;
   const { isStandalone, isMobile, isIOS } = env;
   if (isStandalone || !isMobile) return null;
@@ -88,24 +62,15 @@ export function InstallBanner() {
     setDismissed(true);
     try {
       sessionStorage.setItem("pwa_install_dismissed", "1");
-    } catch {}
+    } catch {
+      // Navegador sem armazenamento: segue sem guardar.
+    }
   };
 
   const install = async () => {
-    if (!deferredPrompt) return;
-    try {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice?.outcome === "accepted") {
-        deferredPrompt = null;
-        try {
-          sessionStorage.removeItem("pwa_install_available");
-        } catch {}
-        setHasPrompt(false);
-        setDismissed(true);
-      }
-    } catch (err) {
-      console.warn("[PWA] install error", err);
+    if (await pedirInstalacao()) {
+      setHasPrompt(false);
+      setDismissed(true);
     }
   };
 
@@ -120,12 +85,18 @@ export function InstallBanner() {
       aria-label="Instalar FlyDelivery"
     >
       <div className="h-11 w-11 rounded-xl bg-primary/15 grid place-items-center shrink-0">
-        {showIOS ? <Share className="h-5 w-5 text-primary" /> : <Download className="h-5 w-5 text-primary" />}
+        {showIOS ? (
+          <Share className="h-5 w-5 text-primary" />
+        ) : (
+          <Download className="h-5 w-5 text-primary" />
+        )}
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-semibold leading-tight">Instalar o FlyDelivery</div>
         <div className="text-xs text-muted-foreground leading-tight mt-0.5">
-          {showIOS ? "Toque em Compartilhar → Adicionar à Tela de Início" : "Acesso rápido direto da tela inicial"}
+          {showIOS
+            ? "Toque em Compartilhar → Adicionar à Tela de Início"
+            : "Acesso rápido direto da tela inicial"}
         </div>
       </div>
       {showAndroid && (
