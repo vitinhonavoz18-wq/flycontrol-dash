@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { CartaoDoLink } from "@/components/afiliados/portal/CartaoDoLink";
 import { GraficosDoAfiliado } from "@/components/afiliados/portal/Graficos";
+import { InstalarApp } from "@/components/afiliados/portal/InstalarApp";
 import {
   CartaoNumero,
   Carregando,
@@ -43,6 +44,8 @@ function VisaoGeral() {
         titulo={`Olá, ${primeiroNome}`}
         texto="Seu desempenho como parceiro FlyDelivery."
       />
+
+      <InstalarApp />
 
       <CartaoDoLink codigo={perfil.codigo} />
 

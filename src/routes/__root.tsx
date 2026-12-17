@@ -17,6 +17,11 @@ import { AuthProvider } from "@/lib/auth";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { InstallBanner } from "@/components/pwa/InstallBanner";
+import {
+  NOME_DO_APP_DO_CONSULTOR,
+  ehAreaDoConsultor,
+  manifestoDaPagina,
+} from "@/lib/pwa/appDoConsultor";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { NotificationsProvider } from "@/components/notifications/NotificationsProvider";
 import { CapturaDeIndicacao } from "@/components/afiliados/CapturaDeIndicacao";
@@ -88,66 +93,75 @@ function ErrorComponent({ error: erro }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
-      { name: "theme-color", content: BRAND.themeColor },
-      { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "apple-mobile-web-app-title", content: BRAND.name },
-      { name: "mobile-web-app-capable", content: "yes" },
-      { title: TITULO },
-      { name: "description", content: DESCRICAO },
+  head: ({ matches }) => {
+    // Na área do consultor, o celular oferece o atalho "FlyDelivery
+    // Consultor", que abre no portal dele; no resto, o painel do lojista.
+    const caminho = matches[matches.length - 1]?.pathname;
+    const doConsultor = ehAreaDoConsultor(caminho);
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+        { name: "theme-color", content: BRAND.themeColor },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+        {
+          name: "apple-mobile-web-app-title",
+          content: doConsultor ? NOME_DO_APP_DO_CONSULTOR : BRAND.name,
+        },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { title: TITULO },
+        { name: "description", content: DESCRICAO },
 
-      // A prévia do link. Uma configuração só, para o WhatsApp não ter duas
-      // imagens para escolher e acabar pegando a errada.
-      { property: "og:type", content: "website" },
-      { property: "og:site_name", content: BRAND.name },
-      { property: "og:locale", content: "pt_BR" },
-      { property: "og:url", content: SITE_URL },
-      { property: "og:title", content: TITULO },
-      { property: "og:description", content: DESCRICAO },
-      { property: "og:image", content: IMAGEM_DA_PREVIA },
-      { property: "og:image:secure_url", content: IMAGEM_DA_PREVIA },
-      { property: "og:image:type", content: "image/jpeg" },
-      // Dizer a medida adianta o desenho do cartão: sem isso o WhatsApp
-      // precisa baixar a imagem inteira antes de saber que espaço reservar,
-      // e às vezes desiste no meio e mostra só o texto.
-      { property: "og:image:width", content: "1200" },
-      { property: "og:image:height", content: "630" },
-      { property: "og:image:alt", content: TEXTO_DA_IMAGEM },
+        // A prévia do link. Uma configuração só, para o WhatsApp não ter duas
+        // imagens para escolher e acabar pegando a errada.
+        { property: "og:type", content: "website" },
+        { property: "og:site_name", content: BRAND.name },
+        { property: "og:locale", content: "pt_BR" },
+        { property: "og:url", content: SITE_URL },
+        { property: "og:title", content: TITULO },
+        { property: "og:description", content: DESCRICAO },
+        { property: "og:image", content: IMAGEM_DA_PREVIA },
+        { property: "og:image:secure_url", content: IMAGEM_DA_PREVIA },
+        { property: "og:image:type", content: "image/jpeg" },
+        // Dizer a medida adianta o desenho do cartão: sem isso o WhatsApp
+        // precisa baixar a imagem inteira antes de saber que espaço reservar,
+        // e às vezes desiste no meio e mostra só o texto.
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
+        { property: "og:image:alt", content: TEXTO_DA_IMAGEM },
 
-      { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:title", content: TITULO },
-      { name: "twitter:description", content: DESCRICAO },
-      { name: "twitter:image", content: IMAGEM_DA_PREVIA },
-      { name: "twitter:image:alt", content: TEXTO_DA_IMAGEM },
-    ],
-    links: [
-      { rel: "stylesheet", href: appCss },
-      // Três vozes, três funções: Bricolage nos títulos (tem personalidade e
-      // largura variável), Instrument Sans no texto corrido, e Courier Prime
-      // nos números e horários — é a letra da impressora térmica de verdade.
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        // Inter entra na MESMA requisição das outras três — mesmo endereço,
-        // mesma conexão já aberta. É a voz do painel e da página pública; os
-        // pesos 700 e 800 são os dos títulos da marca.
-        href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600;12..96,75..100,800&family=Instrument+Sans:wght@400;500;600&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap",
-      },
-      { rel: "manifest", href: "/manifest.webmanifest" },
-      { rel: "apple-touch-icon", href: "/icons/icon-apple-touch.png" },
-      // Três ícones, do mais nítido ao mais compatível: o desenho vetorial
-      // (aba do navegador moderno), o .ico (navegador antigo) e o PNG grande
-      // (atalho na tela do celular).
-      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-      { rel: "icon", type: "image/x-icon", sizes: "48x48", href: "/favicon.ico" },
-      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
-    ],
-  }),
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: TITULO },
+        { name: "twitter:description", content: DESCRICAO },
+        { name: "twitter:image", content: IMAGEM_DA_PREVIA },
+        { name: "twitter:image:alt", content: TEXTO_DA_IMAGEM },
+      ],
+      links: [
+        { rel: "stylesheet", href: appCss },
+        // Três vozes, três funções: Bricolage nos títulos (tem personalidade e
+        // largura variável), Instrument Sans no texto corrido, e Courier Prime
+        // nos números e horários — é a letra da impressora térmica de verdade.
+        { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        {
+          rel: "stylesheet",
+          // Inter entra na MESMA requisição das outras três — mesmo endereço,
+          // mesma conexão já aberta. É a voz do painel e da página pública; os
+          // pesos 700 e 800 são os dos títulos da marca.
+          href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,600;12..96,75..100,800&family=Instrument+Sans:wght@400;500;600&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap",
+        },
+        { rel: "manifest", href: manifestoDaPagina(caminho) },
+        { rel: "apple-touch-icon", href: "/icons/icon-apple-touch.png" },
+        // Três ícones, do mais nítido ao mais compatível: o desenho vetorial
+        // (aba do navegador moderno), o .ico (navegador antigo) e o PNG grande
+        // (atalho na tela do celular).
+        { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+        { rel: "icon", type: "image/x-icon", sizes: "48x48", href: "/favicon.ico" },
+        { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
+      ],
+    };
+  },
   // Roda no servidor ao montar a página e viaja junto com o HTML, então o
   // navegador já recebe o endereço do Supabase pronto — sem depender do que
   // estava configurado na máquina que compilou o site.
