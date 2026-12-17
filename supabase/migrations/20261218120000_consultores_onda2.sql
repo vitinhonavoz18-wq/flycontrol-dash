@@ -143,3 +143,77 @@ $function$;
 
 revoke all on function public.afiliado_extrato_da_loja(uuid) from public, anon;
 grant execute on function public.afiliado_extrato_da_loja(uuid) to authenticated, service_role;
+
+-- 3. Avisos do consultor ────────────────────────────────────────────────────
+--
+-- A central de avisos do app: (a) uma loja criou a conta pelo link, (b) uma
+-- comissão foi liberada, (c) um repasse foi pago. Os avisos saem do próprio
+-- histórico (indicações, comissões e repasses), sem tabela nova: nada para
+-- sincronizar, nada que possa divergir do dinheiro. A única coisa guardada é
+-- até quando o consultor já leu (`notices_seen_at`), para contar os novos.
+
+alter table public.affiliates
+  add column if not exists notices_seen_at timestamptz;
+
+create or replace function public.afiliado_meus_avisos(p_limite integer default 30)
+returns jsonb
+language plpgsql
+stable security definer
+set search_path to 'public'
+as $function$
+declare
+  v_af public.affiliates := public.afiliado_ativo_do_usuario();
+  v_lim integer := least(greatest(coalesce(p_limite, 30), 1), 100);
+  v_visto timestamptz := coalesce(v_af.notices_seen_at, v_af.created_at);
+  v_itens jsonb;
+  v_novos integer;
+begin
+  with avisos as (
+    select 'loja_cadastrada'::text as tipo, r.referred_at as quando, r.id as indicacao_id,
+           coalesce(p.name, 'Uma loja') as loja, null::bigint as valor_cents, r.id::text as chave
+    from public.affiliate_referrals r
+    left join public.pizzerias p on p.id = r.establishment_id
+    where r.affiliate_id = v_af.id
+    union all
+    select 'comissao_liberada', c.released_at, c.referral_id,
+           coalesce(p.name, 'Loja removida'), c.commission_amount_cents, c.id::text
+    from public.affiliate_commissions c
+    left join public.pizzerias p on p.id = c.establishment_id
+    where c.affiliate_id = v_af.id and c.kind = 'commission'
+      and c.released_at is not null and c.status in ('available', 'requested', 'paid')
+    union all
+    select 'repasse_pago', w.paid_at, null::uuid, null::text, w.amount_cents, w.id::text
+    from public.affiliate_withdrawals w
+    where w.affiliate_id = v_af.id and w.status = 'paid' and w.paid_at is not null
+  )
+  select
+    coalesce((select jsonb_agg(jsonb_build_object(
+        'tipo', tipo, 'quando', quando, 'indicacao_id', indicacao_id,
+        'loja', loja, 'valor_cents', valor_cents, 'chave', tipo || ':' || chave,
+        'novo', quando > v_visto
+      ) order by quando desc)
+      from (select * from avisos where quando is not null order by quando desc limit v_lim) x), '[]'::jsonb),
+    (select count(*) from avisos where quando > v_visto)
+  into v_itens, v_novos;
+
+  return jsonb_build_object('novos', v_novos, 'itens', v_itens);
+end;
+$function$;
+
+create or replace function public.afiliado_marcar_avisos_lidos()
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_af public.affiliates := public.afiliado_ativo_do_usuario();
+begin
+  update public.affiliates set notices_seen_at = now() where id = v_af.id;
+end;
+$function$;
+
+revoke all on function public.afiliado_meus_avisos(integer) from public, anon;
+grant execute on function public.afiliado_meus_avisos(integer) to authenticated, service_role;
+revoke all on function public.afiliado_marcar_avisos_lidos() from public, anon;
+grant execute on function public.afiliado_marcar_avisos_lidos() to authenticated, service_role;

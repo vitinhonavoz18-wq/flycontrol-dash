@@ -112,6 +112,20 @@ export type ExtratoDaLoja = {
   }[];
 };
 
+export type TipoDeAviso = "loja_cadastrada" | "comissao_liberada" | "repasse_pago";
+
+export type AvisoDoConsultor = {
+  tipo: TipoDeAviso;
+  quando: string;
+  indicacao_id: string | null;
+  loja: string | null;
+  valor_cents: number | null;
+  chave: string;
+  novo: boolean;
+};
+
+export type AvisosDoConsultor = { novos: number; itens: AvisoDoConsultor[] };
+
 export type SituacaoDoSaque = "requested" | "approved" | "paid" | "rejected";
 
 export type Saque = {
@@ -164,6 +178,7 @@ const chaves = {
   saques: (pagina: number) => ["afiliado", "saques", pagina] as const,
   materiais: ["afiliado", "materiais"] as const,
   extrato: (id: string) => ["afiliado", "extrato", id] as const,
+  avisos: ["afiliado", "avisos"] as const,
 };
 
 /**
@@ -203,6 +218,20 @@ export function useExtratoDaLoja(indicacaoId: string) {
     retry: (falhas, erro) =>
       !/indicacao_nao_encontrada/.test(erro.message) && tentarDeNovo(falhas, erro),
   });
+}
+
+/** Os avisos do consultor. Confere de novo a cada 5 minutos com o app aberto. */
+export function useAvisos() {
+  return useQuery<AvisosDoConsultor, Error>({
+    queryKey: chaves.avisos,
+    queryFn: () => chamar<AvisosDoConsultor>("afiliado_meus_avisos", { p_limite: 30 }),
+    retry: tentarDeNovo,
+    refetchInterval: 5 * 60 * 1000,
+  });
+}
+
+export function marcarAvisosLidos() {
+  return chamar<null>("afiliado_marcar_avisos_lidos");
 }
 
 export function useSerieDoAfiliado(dias: PeriodoDoGrafico) {
