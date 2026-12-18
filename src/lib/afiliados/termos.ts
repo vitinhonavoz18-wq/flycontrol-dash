@@ -21,9 +21,9 @@ export const BASE_NAS_REGRAS: Record<BaseDaComissao, string> = {
   cents_usage:
     "a cobrança por pedido que a loja indicada paga ao FlyDelivery. A mensalidade dos planos de valor fixo e a taxa de adesão não entram na conta",
   recurring:
-    "a mensalidade e a cobrança por pedido que a loja indicada paga ao FlyDelivery. A taxa de adesão, cobrada uma vez só, não entra na conta",
+    "a mensalidade e a cobrança por pedido que a loja indicada paga ao FlyDelivery, incluindo o primeiro pagamento adiantado do Premium (o mês, ou o ano inteiro no plano anual). A taxa de adesão, cobrada uma vez só, não entra na conta",
   invoice_total:
-    "tudo o que a loja indicada paga ao FlyDelivery: mensalidade, cobrança por pedido e taxa de adesão",
+    "tudo o que a loja indicada paga ao FlyDelivery: mensalidade, cobrança por pedido e taxa de adesão, incluindo o primeiro pagamento adiantado do Premium",
 };
 
 function liberacao(dias: number | null | undefined): string {
