@@ -21,6 +21,7 @@ describe("regras do programa de consultores", () => {
   it("cobre tudo o que o dono pediu: 15%, recorrência, suspensão, estorno, mínimo e dias", () => {
     const t = texto(producao);
     expect(t).toContain("A comissão é de 15% sobre a mensalidade e a cobrança por pedido");
+    expect(t).toContain("primeiro pagamento adiantado do Premium");
     expect(t).toContain("recorrente");
     expect(t).toContain("enquanto a loja estiver ativa e pagando, sem prazo para acabar");
     expect(t).toContain("suspenso ou bloqueado não gera comissão nem recebe repasse");
