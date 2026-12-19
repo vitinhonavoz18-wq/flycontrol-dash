@@ -53,14 +53,15 @@ export function OPENAPI_MUSE(baseUrl: string) {
     openapi: "3.1.0",
     info: {
       title: "FlyDelivery — Integração Muse",
-      version: "1.1.0",
+      version: "1.2.0",
       description:
         "API para o agente Muse consultar lojas, preparar demonstrações, convidar lojistas e manter cardápios.\n\n" +
         "- Autenticação: `Authorization: Bearer <FLYDELIVERY_API_KEY>` (nunca na URL).\n" +
         "- Escritas (POST/PATCH) exigem `Idempotency-Key` único por pedido; repetir com o mesmo valor e o mesmo corpo devolve o resultado anterior (cabeçalho `Idempotent-Replayed: true`). Links com token (prévia, convite) só vêm na primeira resposta.\n" +
         '- Dinheiro: todo campo `*_centavos` é inteiro em centavos de real (4990 = R$ 49,90). `preco_texto` aceita o que foi lido no cardápio ("R$ 49,90").\n' +
         "- Estados: `simulacao`, `rascunho`, `aguardando_ativacao`, `salvo_no_painel`, `sincronizacao_pendente`, `enviado_sem_conferencia`, `publicado`, `sem_alteracoes`, `rejeitado`.\n" +
-        "- Capa do cardápio (vídeo ou imagem): leia em `capa` (consultarLoja/buscarLojas); envie o arquivo com enviarMidiaDaCapa (ou passe uma URL pública) e aplique com definirHero.",
+        "- Capa do cardápio (vídeo ou imagem): leia em `capa` (consultarLoja/buscarLojas); envie o arquivo com enviarMidiaDaCapa (ou passe uma URL pública) e aplique com definirHero.\n" +
+        "- Layout dos cards do cardápio (produtos por linha, tamanho do card, formato da foto...): leia em `layout` (consultarLoja/buscarLojas) e mude com definirLayout.",
     },
     servers: [{ url: servidor }],
     security: [{ bearer: [] }],
@@ -240,6 +241,65 @@ export function OPENAPI_MUSE(baseUrl: string) {
             },
           },
         },
+        ValoresDoLayout: {
+          type: "object",
+          additionalProperties: false,
+          description:
+            "Os mesmos campos do editor Minha Loja → Comportamento → Layout do Cardápio. Ao escrever, mande só o que quer mudar.",
+          properties: {
+            colunas_celular: { enum: [1, 2, 3, 4], description: "Produtos por linha no celular." },
+            colunas_computador: {
+              enum: [2, 3, 4, 5, 6],
+              description: "Produtos por linha no computador (diminui sozinho em telas menores).",
+            },
+            densidade: {
+              enum: ["compacto", "normal", "amplo"],
+              description: "Amplo: nome sempre inteiro.",
+            },
+            formato_foto: {
+              enum: ["quadrada", "retrato", "paisagem"],
+              description: "1:1, 4:5 ou 16:9; recorta, não deforma.",
+            },
+            linhas_nome: {
+              enum: [1, 2],
+              description: "Reticências só no fim; nunca parte palavra.",
+            },
+            mostrar_descricao: { type: "boolean" },
+            destacar_preco: { type: "boolean" },
+            mostrar_indisponivel: {
+              type: "boolean",
+              description:
+                "Mostra produtos com a chave desligada, apagados e com o selo Indisponível.",
+            },
+            categorias: {
+              enum: ["grade", "lista"],
+              description: "Lista = faixa que desliza para o lado.",
+            },
+            imagem_categoria: { type: "boolean" },
+          },
+        },
+        Layout: {
+          type: "object",
+          description:
+            "Layout dos cards no cardápio online (campo `layout` de consultarLoja/buscarLojas).",
+          properties: {
+            configurado: {
+              type: "boolean",
+              description: "false = a loja usa o layout padrão (valores mostra o padrão).",
+            },
+            valores: { $ref: "#/components/schemas/ValoresDoLayout" },
+            rascunho_no_painel: {
+              type: "boolean",
+              description:
+                "O lojista tem um rascunho não publicado no editor. definirLayout o substitui.",
+            },
+            publicacao: { enum: ["publicado", "pendente", null] },
+            versao: {
+              type: ["string", "null"],
+              description: "Use em versao_esperada de definirLayout.",
+            },
+          },
+        },
         MidiaDaCapa: {
           type: "object",
           description: "Exatamente um dos dois.",
@@ -366,7 +426,10 @@ export function OPENAPI_MUSE(baseUrl: string) {
                     ok: { const: true },
                     loja: {
                       type: "object",
-                      properties: { capa: { $ref: "#/components/schemas/Capa" } },
+                      properties: {
+                        capa: { $ref: "#/components/schemas/Capa" },
+                        layout: { $ref: "#/components/schemas/Layout" },
+                      },
                     },
                   },
                 },
@@ -556,6 +619,95 @@ export function OPENAPI_MUSE(baseUrl: string) {
             },
             "409": { description: "Conflito de versão: nada sobrescrito." },
             "422": { description: "Campos inválidos (detalhes por campo). Nada gravado." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/layout": {
+        patch: {
+          operationId: "definirLayout",
+          summary:
+            "Muda o layout dos cards do cardápio online (produtos por linha, tamanho, foto, o que mostrar). dry_run mostra antes/depois sem gravar.",
+          description:
+            "Grava no mesmo lugar que o editor Layout do Cardápio do painel e publica pela sincronização da ficha da loja. " +
+            "Permissões: Editar perfil comercial (stores:write); publicar exige também Publicar (menu:publish). " +
+            "Campos omitidos ficam como estão; `layout: null` volta ao padrão. Qualquer valor inválido recusa o pedido inteiro (422, nada gravado). " +
+            "Só diz `publicado` depois de conferir o layout na ficha devolvida pelo site. Um rascunho não publicado do lojista é substituído.",
+          parameters: [loja, idem],
+          requestBody: {
+            required: true,
+            content: json(
+              {
+                type: "object",
+                required: ["layout"],
+                additionalProperties: false,
+                properties: {
+                  layout: {
+                    oneOf: [{ $ref: "#/components/schemas/ValoresDoLayout" }, { type: "null" }],
+                  },
+                  versao_esperada: {
+                    type: "string",
+                    description: "layout.versao lida antes; se a loja mudou, 409 sem gravar.",
+                  },
+                  dry_run: { type: "boolean" },
+                  publicar: { type: "boolean", default: true },
+                },
+              },
+              {
+                layout: { colunas_celular: 2, densidade: "amplo", formato_foto: "quadrada" },
+                versao_esperada: "2026-12-19T18:00:00.000Z",
+                dry_run: true,
+              },
+            ),
+          },
+          responses: {
+            "200": {
+              description: "Resultado (simulação ou gravação).",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  estado: "publicado",
+                  explicacao: "Gravado no painel e conferido no cardápio online.",
+                  diferencas: [
+                    { campo: "colunas_celular", antes: 1, depois: 2 },
+                    { campo: "densidade", antes: "normal", depois: "amplo" },
+                  ],
+                  avisos: [],
+                  layout: {
+                    configurado: true,
+                    valores: {
+                      colunas_celular: 2,
+                      colunas_computador: 3,
+                      densidade: "amplo",
+                      formato_foto: "quadrada",
+                      linhas_nome: 2,
+                      mostrar_descricao: true,
+                      destacar_preco: true,
+                      mostrar_indisponivel: false,
+                      categorias: "grade",
+                      imagem_categoria: true,
+                    },
+                    rascunho_no_painel: false,
+                    publicacao: "publicado",
+                    versao: "2026-12-19T18:05:00.000Z",
+                  },
+                  publicacao: {
+                    site: "ok",
+                    enviados: 1,
+                    pendentes: 0,
+                    falhas: [],
+                    layout_no_site: { nivel: "completa", divergencias: [] },
+                  },
+                  operacao_id: "c2d3…",
+                },
+              ),
+            },
+            "409": { description: "Conflito de versão: nada sobrescrito." },
+            "422": {
+              description:
+                "Valores inválidos (detalhes por campo, ex.: layout.colunas_celular). Nada gravado.",
+            },
             ...respostasPadrao,
           },
         },

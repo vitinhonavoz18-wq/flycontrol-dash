@@ -143,7 +143,14 @@ export function criarSiteFalso(): SiteFalso {
       } else if (metodo === "PUT" && tipo === "restaurant") {
         // Como o SiteCreatorFly de verdade: grava só os campos conhecidos e
         // devolve a ficha da loja inteira depois de gravar.
-        Object.assign(loja.restaurant, corpo);
+        // `site_settings` é MESCLADO (mergeJsonbSettings), não substituído.
+        const { site_settings, ...resto } = (corpo ?? {}) as Item;
+        Object.assign(loja.restaurant, resto);
+        if (site_settings && typeof site_settings === "object")
+          loja.restaurant.site_settings = {
+            ...(loja.restaurant.site_settings ?? {}),
+            ...site_settings,
+          };
         resposta = json(200, { success: true, data: { ...loja.restaurant } });
       } else if (metodo === "PUT" || metodo === "PATCH") {
         const alvo = tabela(tipo).find((x) => x.id === id);

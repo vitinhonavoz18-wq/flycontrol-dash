@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate, useRouterState } from "@tanstack/re
 import { abaDoEndereco } from "@/lib/rotas/abaDoEndereco";
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,8 @@ import { PizzeriaPromotion } from "@/components/pizzerias/PizzeriaPromotion";
 import { PizzeriaSelector } from "@/components/pizzerias/PizzeriaSelector";
 import { syncToExternal } from "@/utils/menuSync";
 import { CheckoutLayoutPicker } from "@/components/store/CheckoutLayoutPicker";
+import { CardLayoutEditor, type ResultadoDaPublicacao } from "@/components/store/CardLayoutEditor";
+import { publicarLayoutDaLoja, type LayoutDoCard } from "@/lib/site/layoutDoCard";
 import { DeliveryZonesManager } from "@/components/store/DeliveryZonesManager";
 import { AppearanceEditor } from "@/components/store/AppearanceEditor";
 import { MenuTextsEditor } from "@/components/store/MenuTextsEditor";
@@ -219,7 +222,24 @@ function StoreEditor({
    * Devolve `true` só quando tudo deu certo — inclusive o aviso ao site.
    */
   async function handleUpdateMany(campos: Record<string, unknown>): Promise<boolean> {
-    if (!pizzeria) return false;
+    const r = await gravarESincronizar(campos);
+    return r.ok;
+  }
+
+  /**
+   * O trabalho de verdade do `handleUpdateMany`, devolvendo também o que o
+   * site disse ter gravado (`dados`) — o editor de layout usa isso para só
+   * dizer "publicado" depois de conferir. `silencioso` desliga os avisos na
+   * tela para quem prefere mostrar a sua própria mensagem.
+   */
+  async function gravarESincronizar(
+    campos: Record<string, unknown>,
+    opcoes: { silencioso?: boolean } = {},
+  ): Promise<{ ok: boolean; gravouNoPainel: boolean; dados?: unknown; erro?: string }> {
+    const avisar = opcoes.silencioso
+      ? { error: (_m: string) => undefined, success: (_m: string) => undefined }
+      : { error: (m: string) => toast.error(m), success: (m: string) => toast.success(m) };
+    if (!pizzeria) return { ok: false, gravouNoPainel: false, erro: "loja não carregada" };
     setSaving(true);
     const { error } = await supabase
       .from("pizzerias")
@@ -227,9 +247,9 @@ function StoreEditor({
       .eq("id", pizzeria.id);
 
     if (error) {
-      toast.error("Erro ao salvar: " + error.message);
+      avisar.error("Erro ao salvar: " + error.message);
       setSaving(false);
-      return false;
+      return { ok: false, gravouNoPainel: false, erro: error.message };
     }
 
     setPizzeria((prev: any) => ({ ...prev, ...campos }));
@@ -240,9 +260,9 @@ function StoreEditor({
 
     if (Object.keys(paraSincronizar).length > 0 && pizzeria.slug) {
       if (!pizzeria.api_key) {
-        toast.error("Salvo, mas o cardápio online desta loja ainda não está no ar.");
+        avisar.error("Salvo, mas o cardápio online desta loja ainda não está no ar.");
         setSaving(false);
-        return false;
+        return { ok: false, gravouNoPainel: true, erro: "cardápio online ainda não está no ar" };
       }
 
       let syncEndpoint = pizzeria.sync_endpoint;
@@ -254,11 +274,11 @@ function StoreEditor({
       }
 
       if (!syncEndpoint) {
-        toast.error(
+        avisar.error(
           "Salvo, mas não consegui publicar no cardápio online agora. Tente novamente em instantes.",
         );
         setSaving(false);
-        return false;
+        return { ok: false, gravouNoPainel: true, erro: "sem ligação com o cardápio online" };
       }
 
       const syncResult = await syncToExternal({
@@ -272,17 +292,70 @@ function StoreEditor({
       });
 
       if (!syncResult.success) {
-        toast.error(
+        avisar.error(
           `Salvo, mas não foi possível atualizar o cardápio online${syncResult.error ? ` (${syncResult.error})` : ""}. Tente novamente em instantes.`,
         );
         setSaving(false);
-        return false;
+        return {
+          ok: false,
+          gravouNoPainel: true,
+          erro: syncResult.error ?? "o site não respondeu",
+        };
       }
+      setSaving(false);
+      if (!opcoes.silencioso) toast.success("Salvo com sucesso!");
+      return { ok: true, gravouNoPainel: true, dados: syncResult.dados };
     }
 
-    toast.success("Salvo com sucesso!");
+    avisar.success("Salvo com sucesso!");
     setSaving(false);
+    return { ok: true, gravouNoPainel: true };
+  }
+
+  // ---- Layout do Cardápio (aba Comportamento) -----------------------------
+
+  /** Rascunho: fica só no painel, o cliente não vê. Não vai para o site. */
+  async function salvarRascunhoDoLayout(layout: LayoutDoCard | null): Promise<boolean> {
+    if (!pizzeria) return false;
+    const settings = { ...(pizzeria.site_settings || {}), card_layout_rascunho: layout };
+    setSaving(true);
+    const { error } = await supabase
+      .from("pizzerias")
+      .update({ site_settings: settings as Json })
+      .eq("id", pizzeria.id);
+    setSaving(false);
+    if (error) {
+      toast.error("Erro ao salvar o rascunho: " + error.message);
+      return false;
+    }
+    setPizzeria((prev: typeof pizzeria) => ({ ...prev, site_settings: settings }));
+    toast.success("Rascunho salvo. O cardápio online só muda quando você publicar.");
     return true;
+  }
+
+  /**
+   * Publicar: grava o layout, envia ao site e confere a ficha que o site
+   * devolve. Sem essa conferência a publicação fica marcada como pendente.
+   */
+  async function publicarLayout(layout: LayoutDoCard | null): Promise<ResultadoDaPublicacao> {
+    if (!pizzeria) return { estado: "erro", motivo: "loja não carregada" };
+    const r = await publicarLayoutDaLoja({
+      settingsAtuais: pizzeria.site_settings,
+      layout,
+      agora: () => new Date().toISOString(),
+      gravarESincronizar: (settings) =>
+        gravarESincronizar({ site_settings: settings }, { silencioso: true }),
+      gravarSoNoPainel: async (settings) => {
+        const { error } = await supabase
+          .from("pizzerias")
+          .update({ site_settings: settings as Json })
+          .eq("id", pizzeria.id);
+        return !error;
+      },
+    });
+    if (r.settings)
+      setPizzeria((prev: typeof pizzeria) => ({ ...prev, site_settings: r.settings }));
+    return { estado: r.estado, motivo: r.motivo };
   }
 
   // `site_settings` é uma coluna única no banco (um "pacotinho" de várias
@@ -900,6 +973,29 @@ function StoreEditor({
                   disabled={saving}
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <LayoutGrid className="h-4 w-4 text-primary" /> Layout do Cardápio
+              </CardTitle>
+              <CardDescription>
+                Como os produtos aparecem no cardápio online: quantos por linha, tamanho do card,
+                formato da foto e o que mostrar. Teste na prévia ao lado antes de publicar.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CardLayoutEditor
+                key={pizzeria.id}
+                siteSettings={pizzeria.site_settings}
+                publicUrl={pizzeria.public_url ?? null}
+                slug={pizzeria.slug ?? null}
+                saving={saving}
+                onSalvarRascunho={salvarRascunhoDoLayout}
+                onPublicar={publicarLayout}
+              />
             </CardContent>
           </Card>
 

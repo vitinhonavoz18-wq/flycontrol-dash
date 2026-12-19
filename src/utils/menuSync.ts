@@ -1,4 +1,5 @@
 import { paraEnderecoComCache } from "@/lib/midia/enderecoComCache";
+import { settingsParaOSite } from "@/lib/site/layoutDoCard";
 
 type MenuType =
   | "category"
@@ -564,7 +565,9 @@ function prepareDataForExternal(type: MenuType, data: any) {
       show_item_images: data.show_item_images,
       // O SiteCreatorFly mescla isto com o que já tem salvo (não substitui
       // a coluna inteira) — ver mergeJsonbSettings no repositório dele.
-      site_settings: data.site_settings,
+      // Rascunho do layout e estado da publicação ficam só no painel.
+      site_settings:
+        data.site_settings === undefined ? undefined : settingsParaOSite(data.site_settings),
     };
   }
 

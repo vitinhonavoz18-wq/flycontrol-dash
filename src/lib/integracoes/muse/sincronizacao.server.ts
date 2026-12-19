@@ -23,6 +23,11 @@ import { chaveDoNome } from "./cardapioMuse";
 import { reaisParaCentavos } from "./dinheiro";
 import { ou, type Db } from "./db";
 import { conferirCapaNoSite, type ConferenciaDaCapa } from "./capa";
+import {
+  conferirLayoutNoSite,
+  lerLayoutDoCard,
+  type ConferenciaDoLayout,
+} from "@/lib/site/layoutDoCard";
 
 export type EntradaDaFila = {
   entity: "category" | "product" | "extra" | "pizza_size" | "restaurant" | "combo";
@@ -41,6 +46,8 @@ export type ResultadoDaFila = {
   publicados: { entity: string; id: string }[];
   /** Capa conferida na ficha que o site devolveu ao gravar a loja. */
   capaNoSite?: ConferenciaDaCapa;
+  /** Layout dos cards conferido na mesma ficha. */
+  layoutNoSite?: ConferenciaDoLayout;
 };
 
 const ORDEM: Record<string, number> = {
@@ -77,6 +84,9 @@ const CAMPOS_DO_SITE_DA_LOJA = [
   "pickup_enabled",
   "primary_color",
   "secondary_color",
+  // Layout dos cards (e as demais configurações do cardápio). O rascunho e o
+  // estado da publicação são retirados no envio (settingsParaOSite).
+  "site_settings",
 ] as const;
 
 export async function enfileirar(
@@ -449,6 +459,29 @@ export async function processarFila(
     }
     if (passo.entity === "restaurant") {
       resultado.capaNoSite = conferirCapaNoSite(row, r.dados as Record<string, any> | undefined);
+      resultado.layoutNoSite = conferirLayoutNoSite(
+        lerLayoutDoCard(row.site_settings?.card_layout),
+        r.dados,
+      );
+      // Layout conferido no site: fecha a marca "pendente" que o painel (ou o
+      // definirLayout) deixou. Só se ninguém mexeu na loja nesse meio tempo.
+      const pub = row.site_settings?.card_layout_publicacao;
+      if (
+        pub?.estado === "pendente" &&
+        resultado.layoutNoSite.nivel === "completa" &&
+        resultado.layoutNoSite.divergencias.length === 0
+      ) {
+        await db
+          .from("pizzerias")
+          .update({
+            site_settings: {
+              ...row.site_settings,
+              card_layout_publicacao: { estado: "publicado", em: new Date().toISOString() },
+            },
+          })
+          .eq("id", lojaId)
+          .eq("updated_at", row.updated_at);
+      }
     }
     await marcar("done", null);
     resultado.processados += 1;

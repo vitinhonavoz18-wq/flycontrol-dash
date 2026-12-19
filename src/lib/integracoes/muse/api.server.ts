@@ -64,6 +64,16 @@ import { tokenAleatorio } from "./chave";
 import { ErroDeBanco, ou, sha256Hex, jsonCanonico, type Db } from "./db";
 import { OPENAPI_MUSE } from "./openapi";
 import {
+  LAYOUT_PADRAO,
+  diferencasDoLayout,
+  layoutsIguais,
+  lerLayoutDoCard,
+  settingsParaPublicar,
+  validarLayoutDoCard,
+  type EstadoDaPublicacao,
+  type LayoutDoCard,
+} from "@/lib/site/layoutDoCard";
+import {
   capaParaApi,
   conferirArquivo,
   FORMATOS,
@@ -153,6 +163,24 @@ type Rota = {
 // Utilidades de resposta
 // ---------------------------------------------------------------------------
 
+/**
+ * O layout dos cards como a integração mostra. `configurado: false` = a loja
+ * nunca escolheu (o site mostra o cardápio padrão); `valores` traz então o
+ * padrão, para o Muse saber de onde parte.
+ */
+function layoutParaApi(l: any) {
+  const s = l.site_settings ?? {};
+  const atual = lerLayoutDoCard(s.card_layout);
+  const pub = s.card_layout_publicacao as EstadoDaPublicacao | undefined;
+  return {
+    configurado: !!atual,
+    valores: atual ?? LAYOUT_PADRAO,
+    rascunho_no_painel: !!lerLayoutDoCard(s.card_layout_rascunho),
+    publicacao: pub?.estado ?? null,
+    versao: l.updated_at ?? null,
+  };
+}
+
 function lojaParaApi(l: any) {
   return {
     id: l.id,
@@ -171,6 +199,7 @@ function lojaParaApi(l: any) {
     /** Mantido por compatibilidade: a imagem da capa. O estado completo está em `capa`. */
     capa_url: l.hero_image_url ?? null,
     capa: capaParaApi(l),
+    layout: layoutParaApi(l),
     cor_primaria: l.primary_color ?? null,
     cor_secundaria: l.secondary_color ?? null,
     horarios: l.opening_hours ?? null,
@@ -194,6 +223,7 @@ function estadoDaPublicacao(
   // A ficha da loja (com a capa) foi enviada: só conta como publicada se o
   // que o site devolveu bate com o painel.
   if (fila.capaNoSite?.divergencias.length) return "sincronizacao_pendente";
+  if (fila.layoutNoSite?.divergencias.length) return "sincronizacao_pendente";
   if (!verif || verif.nivel === "nada_a_verificar")
     return fila.processados ? "publicado" : "salvo_no_painel";
   if (verif.nivel === "indisponivel" || verif.divergencias.length) return "sincronizacao_pendente";
@@ -232,6 +262,7 @@ function relatorioDaFila(fila: ResultadoDaFila | null, verif: any) {
     falhas: fila.falhas,
     verificacao: verif ?? { nivel: "nada_a_verificar", divergencias: [], observacoes: [] },
     ...(fila.capaNoSite ? { capa_no_site: fila.capaNoSite } : {}),
+    ...(fila.layoutNoSite ? { layout_no_site: fila.layoutNoSite } : {}),
   };
 }
 
@@ -780,6 +811,151 @@ const ROTAS: Rota[] = [
           diferencas,
           avisos,
           capa: capaParaApi(gravada),
+          publicacao: relatorioDaFila(fila, null),
+        },
+        estadoDaOperacao: estado === "sincronizacao_pendente" ? "sync_pending" : "succeeded",
+        lojaId: loja.id,
+      };
+    },
+  },
+  {
+    metodo: "PATCH",
+    padrao: "/stores/:lojaId/layout",
+    operationId: "definirLayout",
+    escopo: "stores:write",
+    escrita: true,
+    loja: "lojaId",
+    handler: async (ctx, loja) => {
+      const c = ctx.corpo ?? {};
+      const erros: ErroDeCampo[] = [];
+      const permitidos = new Set(["layout", "versao_esperada", "dry_run", "publicar", "loja_id"]);
+      for (const k of Object.keys(c))
+        if (!permitidos.has(k))
+          erros.push({ campo: k, codigo: "campo_desconhecido", mensagem: "Campo não aceito." });
+
+      const atual = lerLayoutDoCard(loja.site_settings?.card_layout);
+      let novo: LayoutDoCard | null = null;
+      if (!("layout" in c))
+        erros.push({
+          campo: "layout",
+          codigo: "obrigatorio",
+          mensagem: "Envie `layout` com os campos a mudar, ou null para voltar ao padrão.",
+        });
+      else if (c.layout !== null) {
+        const v = validarLayoutDoCard(c.layout, atual ?? LAYOUT_PADRAO);
+        if (v.ok) novo = v.layout;
+        else
+          erros.push(
+            ...v.erros.map((e) => ({
+              ...e,
+              campo: e.campo === "layout" ? "layout" : `layout.${e.campo}`,
+            })),
+          );
+      }
+      if (erros.length)
+        return {
+          status: 422,
+          corpo: {
+            ok: false,
+            erro: {
+              codigo: "dados_invalidos",
+              mensagem: "Corrija os campos. Nada foi gravado.",
+              detalhes: erros,
+            },
+          },
+          estadoDaOperacao: "rejected",
+          lojaId: loja.id,
+        };
+
+      const conflito = (mensagem: string): Saida => ({
+        status: 409,
+        corpo: { ok: false, erro: { codigo: "conflito", mensagem } },
+        estadoDaOperacao: "rejected",
+        lojaId: loja.id,
+      });
+      if (c.versao_esperada && c.versao_esperada !== loja.updated_at)
+        return conflito("A loja foi alterada depois da leitura. Leia de novo antes de mudar.");
+
+      const diferencas = layoutsIguais(atual, novo) ? [] : diferencasDoLayout(atual, novo);
+      const avisos: string[] = [];
+      if (novo && novo.colunas_celular >= 3)
+        avisos.push(
+          "Com 3 ou 4 produtos por linha no celular a descrição não aparece e o nome usa até 3 linhas.",
+        );
+      if (novo?.mostrar_indisponivel)
+        avisos.push(
+          "Produtos com a chave desligada (pausados ou arquivados) passam a aparecer apagados, com o selo Indisponível.",
+        );
+
+      if (c.dry_run === true)
+        return {
+          status: 200,
+          corpo: {
+            ok: true,
+            estado: "simulacao",
+            explicacao: "Nada foi gravado. Repita sem dry_run para aplicar.",
+            antes: { configurado: !!atual, valores: atual ?? LAYOUT_PADRAO },
+            depois: { configurado: !!novo, valores: novo ?? LAYOUT_PADRAO },
+            diferencas,
+            avisos,
+            versao: loja.updated_at ?? null,
+          },
+          estadoDaOperacao: "succeeded",
+          lojaId: loja.id,
+        };
+      if (!diferencas.length)
+        return {
+          status: 200,
+          corpo: {
+            ok: true,
+            estado: "sem_alteracoes",
+            diferencas: [],
+            avisos,
+            layout: layoutParaApi(loja),
+          },
+          estadoDaOperacao: "succeeded",
+          lojaId: loja.id,
+        };
+
+      // Grava como o botão "Publicar" do painel: layout publicado, rascunho
+      // do lojista descartado (a integração decidiu por ele), publicação
+      // pendente até o site confirmar. Com controle de versão.
+      const settings = settingsParaPublicar(loja.site_settings, novo, new Date().toISOString());
+      const versao = c.versao_esperada ?? loja.updated_at ?? null;
+      let q = ctx.deps.db.from("pizzerias").update({ site_settings: settings }).eq("id", loja.id);
+      q = versao ? q.eq("updated_at", versao) : q;
+      const linhas = ou<any[]>(await q.select("*"), "definirLayout");
+      if (!linhas?.length)
+        return conflito("A loja foi alterada no painel durante a gravação. Nada foi sobrescrito.");
+      let gravada = linhas[0];
+
+      await enfileirar(ctx.deps.db, loja.id, ctx.operacaoId, [
+        { entity: "restaurant", entity_id: loja.id, action: "update" },
+      ]);
+      const publicar = pedePublicar(ctx) && ctx.chave.escopos.includes("menu:publish");
+      const fila = publicar ? await processarFila(ctx.deps.db, loja.id) : null;
+      let estado: string;
+      if (!publicar) estado = "salvo_no_painel";
+      else if (fila!.estadoDoSite === "sem_site") estado = "aguardando_ativacao";
+      else if (fila!.pendentes || !fila!.layoutNoSite) estado = "sincronizacao_pendente";
+      else if (fila!.layoutNoSite.nivel !== "completa") estado = "enviado_sem_conferencia";
+      else estado = fila!.layoutNoSite.divergencias.length ? "sincronizacao_pendente" : "publicado";
+
+      // A fila já fechou a marca "pendente" quando o site confirmou; relê.
+      const relida = ou<any>(
+        await ctx.deps.db.from("pizzerias").select("*").eq("id", loja.id).maybeSingle(),
+        "definirLayout",
+      );
+      if (relida) gravada = relida;
+      return {
+        status: 200,
+        corpo: {
+          ok: true,
+          estado,
+          explicacao: explicarEstado(estado),
+          diferencas,
+          avisos,
+          layout: layoutParaApi(gravada),
           publicacao: relatorioDaFila(fila, null),
         },
         estadoDaOperacao: estado === "sincronizacao_pendente" ? "sync_pending" : "succeeded",
