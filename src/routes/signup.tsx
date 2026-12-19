@@ -39,6 +39,7 @@ import {
   formatTrialDate,
 } from "@/lib/billing/trial";
 import { createAccount } from "@/lib/signup/signup.functions";
+import { lerConvite } from "@/lib/integracoes/muse/publico.functions";
 import {
   BRAZILIAN_STATES,
   formatCEP,
@@ -53,7 +54,7 @@ import {
 } from "@/lib/signup/validation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
-type SignupSearch = { plan: PlanCode | undefined; google?: "1" };
+type SignupSearch = { plan: PlanCode | undefined; google?: "1"; convite?: string };
 
 export const Route = createFileRoute("/signup")({
   component: SignupWizard,
@@ -66,6 +67,13 @@ export const Route = createFileRoute("/signup")({
     // Opcional de propósito: os outros links para /signup não precisam saber
     // que este parâmetro existe.
     google: search.google === "1" ? "1" : undefined,
+    // Convite da integração Muse (link /convite/<token>): o cadastro é o
+    // mesmo de sempre; só chega com os dados da loja já preenchidos e, no
+    // fim, o cardápio preparado entra na loja nova.
+    convite:
+      typeof search.convite === "string" && /^[A-Za-z0-9_-]{43}$/.test(search.convite)
+        ? search.convite
+        : undefined,
   }),
 });
 
@@ -135,7 +143,7 @@ function Field({
 }
 
 function SignupWizard() {
-  const { plan: planFromUrl, google: googleFlag } = Route.useSearch();
+  const { plan: planFromUrl, google: googleFlag, convite } = Route.useSearch();
   const { user: googleUser, signInWithGoogle } = useAuth();
 
   // Só é "cadastro pelo Google" quando a tela chegou com o sinal do callback
@@ -171,6 +179,46 @@ function SignupWizard() {
     /** `true` quando já dá para entrar direto, sem passar pelo login. */
     signedIn: boolean;
   } | null>(null);
+
+  // Convite do Muse: preenche o que a demonstração já sabe. O e-mail fica
+  // travado — o convite só vale para o endereço convidado (o servidor
+  // confere de novo; isto aqui é só conforto).
+  const [conviteEmail, setConviteEmail] = useState<string | null>(null);
+  useEffect(() => {
+    if (!convite) return;
+    let ativo = true;
+    void lerConvite({ data: { token: convite } })
+      .then((c) => {
+        if (!ativo) return;
+        if (!c) {
+          toast.error(
+            "Este convite venceu ou já foi usado. O cadastro segue normalmente, sem o cardápio preparado.",
+          );
+          return;
+        }
+        setConviteEmail(c.email);
+        setOwner((prev) => ({
+          ...prev,
+          fullName: prev.fullName || c.nomeDoResponsavel,
+          email: c.email,
+          whatsapp: prev.whatsapp || (c.whatsapp ? formatPhone(c.whatsapp) : ""),
+        }));
+        setCompany((prev) => ({
+          ...prev,
+          name: prev.name || c.loja.nome,
+          tradeName: prev.tradeName || c.loja.nome,
+          phone: prev.phone || (c.loja.telefone ? formatPhone(c.loja.telefone) : ""),
+          city: prev.city || c.loja.cidade,
+          address: prev.address || c.loja.endereco,
+        }));
+      })
+      .catch(() => {
+        /* sem convite, o cadastro comum continua funcionando */
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [convite]);
 
   // Nome, e-mail e foto (quando o Google devolve uma) vêm prontos da conta —
   // evita pedir de novo o que a pessoa já informou ao Google.
@@ -283,6 +331,7 @@ function SignupWizard() {
           termsVersion: TERMS_VERSION,
           privacyVersion: PRIVACY_VERSION,
           googleAccessToken,
+          ...(convite && conviteEmail ? { conviteToken: convite } : {}),
         },
       });
       // Checkout configurado: o cliente vai pagar agora. O token fica no
@@ -614,7 +663,9 @@ function SignupWizard() {
               </p>
             </div>
 
-            {!isGoogleAuth && (
+            {/* Com convite, o Google ficaria de fora: a ida e volta ao Google
+                perde o convite e o e-mail precisa ser o convidado. */}
+            {!isGoogleAuth && !convite && (
               <>
                 <div className="flex items-center gap-3 pt-2">
                   <div className="h-px flex-1 bg-border" />
@@ -672,6 +723,7 @@ function SignupWizard() {
                 className="h-11"
                 value={owner.email}
                 disabled={isGoogleAuth}
+                readOnly={!!conviteEmail}
                 aria-invalid={!!errors.email}
                 onChange={(e) => setOwner({ ...owner, email: e.target.value })}
               />

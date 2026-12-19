@@ -1,0 +1,635 @@
+/**
+ * Contrato OpenAPI 3.1 da API do Muse. Servido em
+ * GET /api/integrations/muse/v1/openapi.json (sem segredos).
+ *
+ * Mantido à mão, perto do código, com teste que confere que toda rota do
+ * roteador tem o seu `operationId` aqui (ver muse.api.test.ts).
+ */
+import { MODELO_DE_CARDAPIO } from "./cardapioMuse";
+
+const erro = {
+  type: "object",
+  properties: {
+    ok: { const: false },
+    erro: {
+      type: "object",
+      properties: { codigo: { type: "string" }, mensagem: { type: "string" }, detalhes: {} },
+      required: ["codigo", "mensagem"],
+    },
+  },
+};
+
+const respostasPadrao = {
+  "401": {
+    description: "Chave ausente, inválida, revogada ou vencida.",
+    content: { "application/json": { schema: { $ref: "#/components/schemas/Erro" } } },
+  },
+  "403": {
+    description: "Chave suspensa ou sem a permissão necessária.",
+    content: { "application/json": { schema: { $ref: "#/components/schemas/Erro" } } },
+  },
+  "429": {
+    description: "Limite de chamadas por minuto atingido.",
+    content: { "application/json": { schema: { $ref: "#/components/schemas/Erro" } } },
+  },
+};
+
+const idem = { $ref: "#/components/parameters/IdempotencyKey" };
+const loja = { $ref: "#/components/parameters/LojaId" };
+const demo = {
+  name: "demoId",
+  in: "path",
+  required: true,
+  schema: { type: "string", format: "uuid" },
+};
+
+function json(schema: unknown, exemplo?: unknown) {
+  return { "application/json": { schema, ...(exemplo ? { example: exemplo } : {}) } };
+}
+
+export function OPENAPI_MUSE(baseUrl: string) {
+  const servidor = `${baseUrl.replace(/\/+$/, "")}/api/integrations/muse/v1`;
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "FlyDelivery — Integração Muse",
+      version: "1.0.0",
+      description:
+        "API para o agente Muse consultar lojas, preparar demonstrações, convidar lojistas e manter cardápios.\n\n" +
+        "- Autenticação: `Authorization: Bearer <FLYDELIVERY_API_KEY>` (nunca na URL).\n" +
+        "- Escritas (POST/PATCH) exigem `Idempotency-Key` único por pedido; repetir com o mesmo valor e o mesmo corpo devolve o resultado anterior (cabeçalho `Idempotent-Replayed: true`). Links com token (prévia, convite) só vêm na primeira resposta.\n" +
+        '- Dinheiro: todo campo `*_centavos` é inteiro em centavos de real (4990 = R$ 49,90). `preco_texto` aceita o que foi lido no cardápio ("R$ 49,90").\n' +
+        "- Estados: `simulacao`, `rascunho`, `aguardando_ativacao`, `salvo_no_painel`, `sincronizacao_pendente`, `publicado`, `sem_alteracoes`, `rejeitado`.",
+    },
+    servers: [{ url: servidor }],
+    security: [{ bearer: [] }],
+    components: {
+      securitySchemes: {
+        bearer: {
+          type: "http",
+          scheme: "bearer",
+          description: "FLYDELIVERY_API_KEY (fdk_live_...)",
+        },
+      },
+      parameters: {
+        IdempotencyKey: {
+          name: "Idempotency-Key",
+          in: "header",
+          required: true,
+          schema: { type: "string", minLength: 8, maxLength: 200 },
+          example: "muse-2026-12-19-pituba-calabresa-01",
+        },
+        LojaId: {
+          name: "lojaId",
+          in: "path",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
+      },
+      schemas: {
+        Erro: erro,
+        Cardapio: {
+          type: "object",
+          description:
+            "Cardápio estruturado. Todas as listas são opcionais. Campo desconhecido é erro.",
+          properties: {
+            tamanhos: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["nome"],
+                properties: {
+                  ref: { type: "string" },
+                  nome: { type: "string" },
+                  preco_centavos: { type: "integer", minimum: 0 },
+                  preco_texto: { type: "string" },
+                  fatias: { type: "integer" },
+                  max_sabores: { type: "integer" },
+                  ordem: { type: "integer" },
+                },
+              },
+            },
+            categorias: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["nome"],
+                properties: {
+                  ref: { type: "string" },
+                  nome: { type: "string" },
+                  descricao: { type: "string" },
+                  imagem_url: { type: "string", format: "uri" },
+                  pizza: { type: "boolean" },
+                  ordem: { type: "integer" },
+                  itens: { type: "array", items: { $ref: "#/components/schemas/Item" } },
+                },
+              },
+            },
+            bebidas: { type: "array", items: { $ref: "#/components/schemas/Item" } },
+            bordas: { type: "array", items: { $ref: "#/components/schemas/Item" } },
+            adicionais: { type: "array", items: { $ref: "#/components/schemas/Item" } },
+          },
+          example: MODELO_DE_CARDAPIO,
+        },
+        Item: {
+          type: "object",
+          required: ["nome"],
+          properties: {
+            ref: {
+              type: "string",
+              pattern: "^[a-z0-9][a-z0-9._-]{0,79}$",
+              description:
+                "Identificador estável dado pelo Muse; usado para atualizar sem duplicar.",
+            },
+            nome: { type: "string" },
+            descricao: { type: "string" },
+            preco_centavos: {
+              type: ["integer", "null"],
+              minimum: 0,
+              description: "Centavos inteiros.",
+            },
+            preco_texto: {
+              type: "string",
+              description: 'Preço como lido ("R$ 49,90"). Ambíguo ou ilegível = erro.',
+            },
+            preco_ilegivel: {
+              type: "boolean",
+              description:
+                "true quando o preço não pôde ser lido: o item volta como erro, nunca com preço zero.",
+            },
+            precos_por_tamanho_centavos: {
+              type: "object",
+              additionalProperties: { type: "integer" },
+            },
+            ingredientes: { type: "array", items: { type: "string" } },
+            imagem_url: { type: "string", format: "uri", description: "Somente https://" },
+            disponivel: { type: "boolean" },
+            ordem: { type: "integer" },
+          },
+        },
+        Alteracao: {
+          type: "object",
+          required: ["acao"],
+          properties: {
+            acao: { enum: ["alterar_preco", "pausar", "reativar", "arquivar", "alterar", "criar"] },
+            alvo: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                ref: { type: "string" },
+                nome: { type: "string" },
+                tipo: {
+                  enum: [
+                    "categoria",
+                    "produto",
+                    "bebida",
+                    "borda",
+                    "adicional",
+                    "tamanho",
+                    "combo",
+                  ],
+                },
+                categoria: { type: "string" },
+              },
+            },
+            tamanho: { type: "string", description: 'Para preço por tamanho (ex.: "Grande").' },
+            preco_centavos: { type: "integer" },
+            preco_texto: { type: "string" },
+            campos: {
+              type: "object",
+              description: "Para acao=alterar: nome, descricao, imagem_url, ingredientes, ordem.",
+            },
+            versao_esperada: {
+              type: "string",
+              description:
+                "versao lida em consultarCardapio; se mudou, o item volta como conflito.",
+            },
+            tipo: {
+              enum: ["produto", "bebida", "borda", "adicional"],
+              description: "Para acao=criar.",
+            },
+            categoria: { type: "object", description: "Alvo da categoria (acao=criar produto)." },
+            item: { $ref: "#/components/schemas/Item" },
+          },
+        },
+        DadosDaLoja: {
+          type: "object",
+          properties: {
+            nome: { type: "string" },
+            tipo_negocio: { type: "string" },
+            descricao: { type: "string" },
+            telefone: { type: "string" },
+            cidade: { type: "string" },
+            endereco: { type: "string" },
+            logo_url: { type: "string" },
+            capa_url: { type: "string" },
+            cor_primaria: { type: "string", example: "#C0392B" },
+            cor_secundaria: { type: "string" },
+            horarios: { type: "object" },
+            entrega_ativa: { type: "boolean" },
+            retirada_ativa: { type: "boolean" },
+            pedido_minimo_centavos: { type: "integer" },
+          },
+        },
+      },
+    },
+    paths: {
+      "/ping": {
+        get: {
+          operationId: "testarConexao",
+          summary: "Testa a chave e mostra permissões. Não altera nada.",
+          responses: {
+            "200": {
+              description: "Conectado.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  mensagem: "Conexão com o FlyDelivery funcionando. Nenhum dado foi alterado.",
+                  chave: { identificador: "a1b2c3d4e5f6", nome: "Muse" },
+                  permissoes: [{ escopo: "menu:read", descricao: "Ler cardápios" }],
+                  lojas: { todas: false, quantidade: 3 },
+                },
+              ),
+            },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/modelo-cardapio": {
+        get: {
+          operationId: "obterModeloDeCardapio",
+          summary: "Modelo JSON válido de cardápio.",
+          responses: {
+            "200": { description: "Modelo.", content: json({ type: "object" }) },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores": {
+        get: {
+          operationId: "buscarLojas",
+          summary:
+            "Localiza lojas autorizadas por nome, link do cardápio, slug ou id. Mais de uma = ambiguo: true.",
+          parameters: ["busca", "link", "slug", "id"].map((n) => ({
+            name: n,
+            in: "query",
+            required: false,
+            schema: { type: "string" },
+          })),
+          responses: {
+            "200": {
+              description: "Lojas.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  ambiguo: true,
+                  mensagem: "Mais de uma loja encontrada. Confirme qual antes de alterar.",
+                  lojas: [
+                    {
+                      id: "6f1c…",
+                      nome: "Pizzaria Horizonte — Pituba",
+                      link_do_cardapio: "https://cardapio.flydelivery.app/horizonte-pituba",
+                    },
+                    { id: "9a2d…", nome: "Pizzaria Horizonte — Pituba Ville" },
+                  ],
+                },
+              ),
+            },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}": {
+        get: {
+          operationId: "consultarLoja",
+          parameters: [loja],
+          responses: {
+            "200": { description: "Loja.", content: json({ type: "object" }) },
+            "404": { description: "Não encontrada ou sem acesso." },
+            ...respostasPadrao,
+          },
+        },
+        patch: {
+          operationId: "editarLoja",
+          summary:
+            "Edita o perfil comercial (sem finanças, dono ou senha). dry_run mostra as diferenças.",
+          parameters: [loja, idem],
+          requestBody: {
+            required: true,
+            content: json(
+              {
+                type: "object",
+                properties: {
+                  loja: { $ref: "#/components/schemas/DadosDaLoja" },
+                  versao_esperada: { type: "string" },
+                  dry_run: { type: "boolean" },
+                  publicar: { type: "boolean", default: true },
+                },
+              },
+              { loja: { telefone: "71999990000", horarios: { seg: "18:00-23:00" } } },
+            ),
+          },
+          responses: {
+            "200": { description: "Resultado.", content: json({ type: "object" }) },
+            "409": { description: "Conflito de versão." },
+            "422": { description: "Dados inválidos." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/catalog": {
+        get: {
+          operationId: "consultarCardapio",
+          parameters: [loja],
+          responses: {
+            "200": {
+              description: "Cardápio com ids, refs, preços em centavos e versão.",
+              content: json({ type: "object" }),
+            },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/catalog/changes": {
+        post: {
+          operationId: "alterarCardapio",
+          summary:
+            "Altera itens. dry_run=true simula sem gravar. Pedido com erro/ambíguo bloqueia o lote (salvo aplicar_parcial).",
+          parameters: [loja, idem],
+          requestBody: {
+            required: true,
+            content: json(
+              {
+                type: "object",
+                required: ["alteracoes"],
+                properties: {
+                  alteracoes: { type: "array", items: { $ref: "#/components/schemas/Alteracao" } },
+                  dry_run: { type: "boolean" },
+                  aplicar_parcial: { type: "boolean" },
+                  publicar: { type: "boolean", default: true },
+                  confirmacao: { type: "string" },
+                },
+              },
+              {
+                alteracoes: [
+                  {
+                    acao: "alterar_preco",
+                    alvo: { nome: "Calabresa", tipo: "produto" },
+                    tamanho: "Grande",
+                    preco_centavos: 4990,
+                  },
+                  { acao: "pausar", alvo: { nome: "Coca-Cola 2 L", tipo: "bebida" } },
+                ],
+              },
+            ),
+          },
+          responses: {
+            "200": {
+              description: "Simulação ou resultado.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  estado: "publicado",
+                  gravou: true,
+                  resultados: [
+                    {
+                      indice: 0,
+                      acao: "alterar_preco",
+                      status: "ok",
+                      alvo: { nome: "Calabresa", tipo: "produto" },
+                      diferencas: [
+                        { campo: "preco_centavos[Grande]", antes: "R$ 54,90", depois: "R$ 49,90" },
+                      ],
+                    },
+                    {
+                      indice: 1,
+                      acao: "pausar",
+                      status: "ok",
+                      alvo: { nome: "Coca-Cola 2 L", tipo: "bebida" },
+                      diferencas: [{ campo: "disponivel", antes: true, depois: false }],
+                    },
+                  ],
+                  operacao_id: "…",
+                },
+              ),
+            },
+            "409": { description: "Confirmação necessária (remoção em massa)." },
+            "422": { description: "Pedidos com erro; nada gravado." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/catalog/import": {
+        post: {
+          operationId: "importarCardapio",
+          summary:
+            "Importa em lote: cria o que não existe e atualiza por ref/nome. modo=substituir arquiva o que não veio e exige confirmação obtida em dry_run.",
+          parameters: [loja, idem],
+          requestBody: {
+            required: true,
+            content: json({
+              type: "object",
+              required: ["cardapio"],
+              properties: {
+                cardapio: { $ref: "#/components/schemas/Cardapio" },
+                modo: { enum: ["mesclar", "substituir"] },
+                dry_run: { type: "boolean" },
+                aplicar_parcial: { type: "boolean" },
+                publicar: { type: "boolean" },
+                confirmacao: { type: "string" },
+              },
+            }),
+          },
+          responses: {
+            "200": { description: "Resultado por item.", content: json({ type: "object" }) },
+            "409": { description: "Confirmação necessária." },
+            "422": { description: "Erros por item; nada gravado." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/publish": {
+        post: {
+          operationId: "publicarCardapio",
+          summary:
+            "Envia ao cardápio online o que está pendente (retomada segura) e confere no site.",
+          parameters: [loja, idem],
+          responses: {
+            "200": { description: "Estado da publicação.", content: json({ type: "object" }) },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/sync": {
+        get: {
+          operationId: "consultarSincronizacao",
+          parameters: [loja],
+          responses: {
+            "200": { description: "Pendências com o site.", content: json({ type: "object" }) },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/demos": {
+        post: {
+          operationId: "criarDemonstracao",
+          summary:
+            "Cria demonstração privada para prospect (sem loja ativa, sem cobrança, sem pedidos) e devolve link de prévia.",
+          parameters: [idem],
+          requestBody: {
+            required: true,
+            content: json(
+              {
+                type: "object",
+                required: ["loja", "cardapio"],
+                properties: {
+                  ref: { type: "string" },
+                  loja: { $ref: "#/components/schemas/DadosDaLoja" },
+                  cardapio: { $ref: "#/components/schemas/Cardapio" },
+                  previa_dias: { type: "integer", minimum: 1, maximum: 30 },
+                  aplicar_parcial: { type: "boolean" },
+                },
+              },
+              {
+                ref: "pizzaria-horizonte",
+                loja: { nome: "Pizzaria Horizonte", tipo_negocio: "pizzeria", cidade: "Salvador" },
+                cardapio: MODELO_DE_CARDAPIO,
+              },
+            ),
+          },
+          responses: {
+            "201": {
+              description: "Demonstração criada.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  estado: "rascunho",
+                  demonstracao: { id: "…" },
+                  previa: { url: `${baseUrl}/previa/<token>`, expira_em: "2026-12-26T12:00:00Z" },
+                },
+              ),
+            },
+            "409": { description: "ref já usada." },
+            "422": { description: "Erros por item." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/demos/{demoId}": {
+        get: {
+          operationId: "consultarDemonstracao",
+          parameters: [demo],
+          responses: {
+            "200": {
+              description: "Estado, convite, loja criada e pendências.",
+              content: json({ type: "object" }),
+            },
+            ...respostasPadrao,
+          },
+        },
+        patch: {
+          operationId: "atualizarDemonstracao",
+          parameters: [demo, idem],
+          requestBody: {
+            required: true,
+            content: json({
+              type: "object",
+              properties: {
+                loja: { $ref: "#/components/schemas/DadosDaLoja" },
+                cardapio: { $ref: "#/components/schemas/Cardapio" },
+                versao_esperada: { type: "integer" },
+              },
+            }),
+          },
+          responses: { "200": { description: "Atualizada." }, ...respostasPadrao },
+        },
+      },
+      "/demos/{demoId}/preview": {
+        post: {
+          operationId: "renovarPrevia",
+          parameters: [demo, idem],
+          responses: {
+            "200": { description: "Novo link (o anterior para de funcionar)." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/demos/{demoId}/invite": {
+        post: {
+          operationId: "convidarLojista",
+          summary:
+            "Gera convite seguro: o responsável define a senha, escolhe o plano e aceita os termos no cadastro oficial. O cardápio é aproveitado.",
+          parameters: [demo, idem],
+          requestBody: {
+            required: true,
+            content: json(
+              {
+                type: "object",
+                required: ["email"],
+                properties: {
+                  email: { type: "string", format: "email" },
+                  nome: { type: "string" },
+                  whatsapp: { type: "string" },
+                },
+              },
+              {
+                email: "responsavel@exemplo.com.br",
+                nome: "Fulano de Tal",
+                whatsapp: "71999990000",
+              },
+            ),
+          },
+          responses: {
+            "201": {
+              description: "Convite.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  estado: "aguardando_ativacao",
+                  convite: { url: `${baseUrl}/convite/<token>`, expira_em: "…" },
+                },
+              ),
+            },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/demos/{demoId}/resume": {
+        post: {
+          operationId: "retomarDemonstracao",
+          summary:
+            "Regrava na loja criada o que faltou do cardápio da demonstração (sem duplicar).",
+          parameters: [demo, idem],
+          responses: {
+            "200": { description: "Resultado." },
+            "409": { description: "Cadastro ainda não concluído." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/operations/{operacaoId}": {
+        get: {
+          operationId: "consultarOperacao",
+          parameters: [
+            {
+              name: "operacaoId",
+              in: "path",
+              required: true,
+              schema: { type: "string", format: "uuid" },
+            },
+          ],
+          responses: {
+            "200": { description: "Andamento e resposta guardada." },
+            "404": { description: "Não encontrada para esta chave." },
+            ...respostasPadrao,
+          },
+        },
+      },
+    },
+  };
+}

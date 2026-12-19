@@ -1,0 +1,558 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * Publicação no cardápio online (SiteCreatorFly) com fila persistida.
+ *
+ * O painel grava primeiro; cada coisa que precisa chegar ao site vira uma
+ * linha na fila `integration_sync_queue`. Se o site cair no meio, a linha
+ * fica pendente e a retomada faz SÓ o que faltou — como a comanda que fica
+ * pendurada no trilho da cozinha até o prato sair, em vez de alguém refazer o
+ * pedido inteiro.
+ *
+ * Contra item duplicado no site:
+ *  - item que já tem código do site (`external_id`) nunca é criado de novo;
+ *  - bebida vai com o próprio id, e o site reconhece o reenvio;
+ *  - antes de criar produto/borda/adicional, consulta o cardápio do site e,
+ *    se já existir um com o mesmo nome, no mesmo lugar, que nenhum item do
+ *    painel reivindica, ADOTA esse em vez de criar outro (cobre o caso de o
+ *    site ter gravado mas a resposta ter se perdido no caminho).
+ *
+ * "Publicado" só depois de LER o cardápio do site e conferir.
+ */
+import { deriveRestBase, normalizeExternalId, syncToExternal } from "@/utils/menuSync";
+import { chaveDoNome } from "./cardapioMuse";
+import { reaisParaCentavos } from "./dinheiro";
+import { ou, type Db } from "./db";
+
+export type EntradaDaFila = {
+  entity: "category" | "product" | "extra" | "pizza_size" | "restaurant" | "combo";
+  entity_id: string;
+  action: "create" | "update" | "status";
+};
+
+export type EstadoDoSite = "ok" | "sem_site" | "indisponivel";
+
+export type ResultadoDaFila = {
+  estadoDoSite: EstadoDoSite;
+  processados: number;
+  pendentes: number;
+  falhas: { entidade: string; id: string; nome: string | null; erro: string }[];
+  /** Itens que chegaram ao site nesta rodada (para a verificação). */
+  publicados: { entity: string; id: string }[];
+};
+
+const ORDEM: Record<string, number> = {
+  restaurant: 0,
+  category: 1,
+  pizza_size: 2,
+  product: 3,
+  extra: 4,
+  combo: 5,
+};
+
+const TABELA: Record<string, string> = {
+  category: "menu_categories",
+  product: "menu_products",
+  extra: "menu_extras",
+  pizza_size: "pizzeria_pizza_sizes",
+  combo: "combos",
+};
+
+const CAMPOS_DO_SITE_DA_LOJA = [
+  "name",
+  "description",
+  "opening_hours",
+  "hero_image_url",
+  "business_type",
+  "city",
+  "address",
+  "phone",
+  "logo_url",
+  "delivery_enabled",
+  "pickup_enabled",
+  "primary_color",
+  "secondary_color",
+] as const;
+
+export async function enfileirar(
+  db: Db,
+  lojaId: string,
+  operationId: string | null,
+  entradas: EntradaDaFila[],
+): Promise<void> {
+  if (!entradas.length) return;
+  // Um passo pendente igual já na fila não é repetido.
+  const pendentes = ou<any[]>(
+    await db
+      .from("integration_sync_queue")
+      .select("entity, entity_id, action")
+      .eq("pizzeria_id", lojaId)
+      .eq("status", "pending"),
+    "enfileirar",
+  );
+  const ja = new Set((pendentes ?? []).map((p) => `${p.entity}:${p.entity_id}:${p.action}`));
+  const novas = entradas
+    .filter((e) => !ja.has(`${e.entity}:${e.entity_id}:${e.action}`))
+    .map((e) => ({ ...e, pizzeria_id: lojaId, operation_id: operationId, status: "pending" }));
+  if (novas.length) ou(await db.from("integration_sync_queue").insert(novas), "enfileirar");
+}
+
+type Loja = { id: string; slug: string; api_key: string; sync_endpoint: string | null };
+
+function ehRest(endpoint: string): boolean {
+  try {
+    const p = new URL(endpoint).pathname.replace(/\/+$/, "");
+    return /\/api\/menu-sync$/i.test(p) || /\/api\/public\/menu-sync(\/|$)/i.test(p);
+  } catch {
+    return false;
+  }
+}
+
+/** Lê o cardápio como o SITE tem agora. `null` se não der para ler. */
+export async function lerCardapioDoSite(loja: Loja): Promise<Record<string, any[]> | null> {
+  if (!loja.sync_endpoint || !ehRest(loja.sync_endpoint)) return null;
+  const url = `${deriveRestBase(loja.sync_endpoint)}?slug=${encodeURIComponent(loja.slug)}`;
+  try {
+    const r = await fetch(url, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "x-api-key": loja.api_key,
+        Authorization: `Bearer ${loja.api_key}`,
+      },
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as any;
+    if (!j || j.success === false) return null;
+    const raiz = j.menu && typeof j.menu === "object" ? { ...j, ...j.menu } : j;
+    const lista = (k: string) => (Array.isArray(raiz[k]) ? raiz[k] : []);
+    return {
+      categories: lista("categories"),
+      products: lista("products"),
+      beverages: lista("beverages"),
+      borders: lista("borders"),
+      additionals: lista("additionals"),
+      combos: lista("combos"),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function visivel(row: any): boolean {
+  return row.active !== false && row.available !== false;
+}
+
+function tipoNoSite(entity: string, row: any): string {
+  if (entity === "category") return "category";
+  if (entity === "pizza_size") return "pizza_size";
+  if (entity === "combo") return "combo";
+  if (entity === "restaurant") return "restaurant";
+  // Tipo explícito: com "extra" a ação de status (que não leva extra_type)
+  // cairia sempre em "borda" e pausaria o item errado no site.
+  if (entity === "extra") return row.extra_type === "borda" ? "border" : "additional";
+  return row.product_type === "beverage" ? "beverage" : "standard";
+}
+
+function dadosParaOSite(entity: string, row: any, categoria: any | null): Record<string, unknown> {
+  switch (entity) {
+    case "category":
+      return {
+        name: row.name,
+        description: row.description ?? "",
+        image_url: row.image_url ?? null,
+        active: row.active !== false,
+        order_index: row.order_index ?? 0,
+      };
+    case "pizza_size":
+      return {
+        name: row.name,
+        price: row.price,
+        max_flavors: row.max_flavors ?? 1,
+        slices: row.slices ?? null,
+        active: row.active !== false,
+        sort_order: row.sort_order ?? 0,
+      };
+    case "extra":
+      return {
+        name: row.name,
+        price: row.price,
+        extra_type: row.extra_type,
+        pizzeria_id: row.pizzeria_id,
+        active: row.active !== false,
+        pizza_size_prices_cents: row.pizza_size_prices_cents ?? undefined,
+        max_quantity: row.max_quantity ?? undefined,
+      };
+    case "restaurant": {
+      const d: Record<string, unknown> = {};
+      for (const c of CAMPOS_DO_SITE_DA_LOJA) if (row[c] !== undefined) d[c] = row[c];
+      return d;
+    }
+    default:
+      return {
+        name: row.name,
+        description: row.description ?? "",
+        price: row.price,
+        image_url: row.image_url ?? null,
+        category_id: row.category_id ?? null,
+        product_type: row.product_type ?? "standard",
+        active: visivel(row),
+        external_category_id: categoria?.external_id
+          ? normalizeExternalId(categoria.external_id)
+          : null,
+        max_extras: row.max_extras ?? null,
+        pizza_size_prices_cents: row.pizza_size_prices_cents ?? undefined,
+        ingredients: row.ingredients ?? undefined,
+      };
+  }
+}
+
+function traduzirErro(e?: string): string {
+  if (!e) return "O site não confirmou.";
+  if (e === "404") return "Endereço de sincronização não encontrado no site (404).";
+  if (e === "auth_error") return "O site recusou a autorização da loja (401/403).";
+  if (e === "timeout") return "O site demorou para responder.";
+  if (e === "cors_error" || e === "network_error") return "Sem conexão com o site.";
+  if (e === "html_response") return "O site respondeu em formato inesperado.";
+  if (e.startsWith("api_error:")) return `O site recusou: ${e.slice(10).trim()}`;
+  return e;
+}
+
+/** Procura no site um item igual ainda não reivindicado (anti-duplicação). */
+function adotavel(
+  site: Record<string, any[]> | null,
+  entity: string,
+  row: any,
+  categoria: any | null,
+  reivindicados: Set<string>,
+): string | null {
+  if (!site) return null;
+  let lista: any[] = [];
+  if (entity === "product" && row.product_type === "beverage") lista = site.beverages;
+  else if (entity === "product") {
+    const catExt = categoria?.external_id ? normalizeExternalId(categoria.external_id) : null;
+    lista = site.products.filter(
+      (p) => !catExt || normalizeExternalId(String(p.category_id ?? "")) === catExt,
+    );
+  } else if (entity === "extra")
+    lista = row.extra_type === "borda" ? site.borders : site.additionals;
+  else if (entity === "category") lista = site.categories;
+  else return null;
+  const k = chaveDoNome(row.name);
+  const achado = lista.find(
+    (x) =>
+      chaveDoNome(String(x.name ?? "")) === k &&
+      !reivindicados.has(String(normalizeExternalId(String(x.id)))),
+  );
+  return achado ? String(achado.id) : null;
+}
+
+/**
+ * Processa a fila pendente da loja. Seguro chamar quantas vezes for.
+ * `prazoMs` limita o tempo total (o servidor corta requisições longas).
+ */
+export async function processarFila(
+  db: Db,
+  lojaId: string,
+  opcoes: { prazoMs?: number; agora?: () => number } = {},
+): Promise<ResultadoDaFila> {
+  const agora = opcoes.agora ?? (() => Date.now());
+  const fim = agora() + (opcoes.prazoMs ?? 20_000);
+  const resultado: ResultadoDaFila = {
+    estadoDoSite: "ok",
+    processados: 0,
+    pendentes: 0,
+    falhas: [],
+    publicados: [],
+  };
+
+  const loja = ou<Loja | null>(
+    await db
+      .from("pizzerias")
+      .select("id, slug, api_key, sync_endpoint")
+      .eq("id", lojaId)
+      .maybeSingle(),
+    "processarFila",
+  );
+  const fila = ou<any[]>(
+    await db
+      .from("integration_sync_queue")
+      .select("id, entity, entity_id, action, attempts, created_at")
+      .eq("pizzeria_id", lojaId)
+      .eq("status", "pending")
+      .order("created_at", { ascending: true }),
+    "processarFila",
+  );
+  const pendentes = (fila ?? []).sort(
+    (a, b) =>
+      (ORDEM[a.entity] ?? 9) - (ORDEM[b.entity] ?? 9) ||
+      String(a.created_at).localeCompare(String(b.created_at)),
+  );
+  if (!loja?.sync_endpoint || !loja.api_key) {
+    resultado.estadoDoSite = "sem_site";
+    resultado.pendentes = pendentes.length;
+    return resultado;
+  }
+
+  let site: Record<string, any[]> | null | undefined;
+  const lerSite = async () => (site === undefined ? (site = await lerCardapioDoSite(loja)) : site);
+  const reivindicados = new Set<string>();
+  const carregarReivindicados = async () => {
+    if (reivindicados.size) return;
+    for (const t of ["menu_products", "menu_extras", "menu_categories"]) {
+      const linhas = ou<any[]>(
+        await db.from(t).select("external_id").eq("pizzeria_id", lojaId),
+        "reivindicados",
+      );
+      for (const l of linhas ?? [])
+        if (l.external_id) reivindicados.add(String(normalizeExternalId(String(l.external_id))));
+    }
+  };
+
+  let siteCaiu = false;
+  for (const passo of pendentes) {
+    if (agora() > fim || siteCaiu) {
+      resultado.pendentes += 1;
+      continue;
+    }
+    const marcar = async (status: "done" | "pending" | "failed", erro: string | null) => {
+      await db
+        .from("integration_sync_queue")
+        .update({ status, attempts: (passo.attempts ?? 0) + 1, last_error: erro })
+        .eq("id", passo.id);
+    };
+
+    let row: any = null;
+    if (passo.entity === "restaurant") {
+      row = ou<any>(await db.from("pizzerias").select("*").eq("id", lojaId).maybeSingle(), "fila");
+    } else {
+      // Dono conferido de novo: a linha precisa ser DESTA loja.
+      row = ou<any>(
+        await db
+          .from(TABELA[passo.entity])
+          .select("*")
+          .eq("id", passo.entity_id)
+          .eq("pizzeria_id", lojaId)
+          .maybeSingle(),
+        "fila",
+      );
+    }
+    if (!row) {
+      await marcar("failed", "Item não existe mais nesta loja.");
+      resultado.falhas.push({
+        entidade: passo.entity,
+        id: passo.entity_id,
+        nome: null,
+        erro: "Item não existe mais nesta loja.",
+      });
+      continue;
+    }
+
+    let categoria: any = null;
+    if (passo.entity === "product" && row.category_id) {
+      categoria = ou<any>(
+        await db
+          .from("menu_categories")
+          .select("id, external_id")
+          .eq("id", row.category_id)
+          .eq("pizzeria_id", lojaId)
+          .maybeSingle(),
+        "fila",
+      );
+    }
+
+    let acao: "create" | "update" | "status" = passo.action;
+    if (acao !== "create" && passo.entity !== "restaurant" && !row.external_id) acao = "create";
+    if (acao === "create" && row.external_id) acao = "update";
+
+    if (passo.entity === "product" && row.product_type !== "beverage" && !categoria?.external_id) {
+      const msg = "A categoria deste produto ainda não está no site.";
+      await marcar("pending", msg);
+      resultado.pendentes += 1;
+      resultado.falhas.push({ entidade: passo.entity, id: row.id, nome: row.name, erro: msg });
+      continue;
+    }
+
+    let externalId: string | undefined = row.external_id ?? undefined;
+    if (
+      acao === "create" &&
+      passo.entity !== "pizza_size" &&
+      !(passo.entity === "product" && row.product_type === "beverage")
+    ) {
+      await carregarReivindicados();
+      const existente = adotavel(await lerSite(), passo.entity, row, categoria, reivindicados);
+      if (existente) {
+        externalId = existente;
+        acao = "update";
+      }
+    }
+
+    const tipo = tipoNoSite(passo.entity, row);
+    const r = await syncToExternal({
+      type: tipo,
+      action: acao,
+      id: row.id,
+      externalId,
+      data:
+        acao === "status"
+          ? { value: passo.entity === "product" ? visivel(row) : row.active !== false }
+          : dadosParaOSite(passo.entity, row, categoria),
+      pizzeriaSlug: loja.slug,
+      pizzeriaApiKey: loja.api_key,
+      syncEndpoint: loja.sync_endpoint,
+      silencioso: true,
+      repetirEmFalhaDeRede: acao !== "create",
+    });
+
+    if (!r.success) {
+      const msg = traduzirErro(r.error);
+      await marcar("pending", msg);
+      resultado.pendentes += 1;
+      resultado.falhas.push({
+        entidade: passo.entity,
+        id: row.id,
+        nome: row.name ?? null,
+        erro: msg,
+      });
+      // Site fora do ar: não adianta martelar o resto agora.
+      if (
+        ["timeout", "cors_error", "network_error", "html_response", "404"].includes(String(r.error))
+      ) {
+        siteCaiu = true;
+        resultado.estadoDoSite = "indisponivel";
+      }
+      continue;
+    }
+
+    if (passo.entity !== "restaurant") {
+      const novoExt = r.externalId ?? externalId;
+      const campos: Record<string, unknown> = { last_synced_at: new Date().toISOString() };
+      if (novoExt && novoExt !== row.external_id) {
+        campos.external_id = novoExt;
+        if (passo.entity !== "pizza_size") campos.external_source = "sitecreatorfly";
+        reivindicados.add(String(normalizeExternalId(String(novoExt))));
+      }
+      if (!novoExt && acao === "create") {
+        const msg = "O site não devolveu o código do item criado.";
+        await marcar("pending", msg);
+        resultado.pendentes += 1;
+        resultado.falhas.push({ entidade: passo.entity, id: row.id, nome: row.name, erro: msg });
+        continue;
+      }
+      await db.from(TABELA[passo.entity]).update(campos).eq("id", row.id).eq("pizzeria_id", lojaId);
+    }
+    await marcar("done", null);
+    resultado.processados += 1;
+    resultado.publicados.push({ entity: passo.entity, id: row.id });
+  }
+  return resultado;
+}
+
+export type Verificacao = {
+  nivel: "completa" | "parcial" | "indisponivel" | "nada_a_verificar";
+  divergencias: { id: string; nome: string; motivo: string }[];
+  observacoes: string[];
+};
+
+/**
+ * Lê o cardápio do SITE e confere os itens publicados: existe, nome, se está
+ * visível e o preço. Preço por tamanho o site não mostra nesta leitura — aí a
+ * conferência é "parcial" e diz isso com todas as letras.
+ */
+export async function verificarNoSite(
+  db: Db,
+  lojaId: string,
+  itens: { entity: string; id: string }[],
+): Promise<Verificacao> {
+  const conferir = itens.filter((i) => i.entity !== "restaurant");
+  if (!conferir.length) return { nivel: "nada_a_verificar", divergencias: [], observacoes: [] };
+  const loja = ou<Loja | null>(
+    await db
+      .from("pizzerias")
+      .select("id, slug, api_key, sync_endpoint")
+      .eq("id", lojaId)
+      .maybeSingle(),
+    "verificar",
+  );
+  const site = loja ? await lerCardapioDoSite(loja) : null;
+  if (!site) {
+    return {
+      nivel: "indisponivel",
+      divergencias: [],
+      observacoes: ["Não foi possível ler o cardápio do site para conferir."],
+    };
+  }
+  const divergencias: Verificacao["divergencias"] = [];
+  const observacoes: string[] = [];
+  let parcial = false;
+  for (const it of conferir) {
+    const row = ou<any>(
+      await db
+        .from(TABELA[it.entity])
+        .select("*")
+        .eq("id", it.id)
+        .eq("pizzeria_id", lojaId)
+        .maybeSingle(),
+      "verificar",
+    );
+    if (!row) continue;
+    if (it.entity === "pizza_size") {
+      parcial = true;
+      continue;
+    }
+    const ext = row.external_id ? normalizeExternalId(String(row.external_id)) : null;
+    const lista =
+      it.entity === "category"
+        ? site.categories
+        : it.entity === "combo"
+          ? site.combos
+          : it.entity === "extra"
+            ? [...site.borders, ...site.additionals]
+            : row.product_type === "beverage"
+              ? site.beverages
+              : site.products;
+    const remoto = ext ? lista.find((x) => normalizeExternalId(String(x.id)) === ext) : null;
+    if (!remoto) {
+      divergencias.push({
+        id: row.id,
+        nome: row.name,
+        motivo: "Não encontrado no cardápio do site.",
+      });
+      continue;
+    }
+    if (chaveDoNome(String(remoto.name ?? "")) !== chaveDoNome(row.name)) {
+      divergencias.push({
+        id: row.id,
+        nome: row.name,
+        motivo: `No site o nome está "${remoto.name}".`,
+      });
+    }
+    const esperadoAtivo = it.entity === "product" ? visivel(row) : row.active !== false;
+    if (typeof remoto.active === "boolean" && remoto.active !== esperadoAtivo) {
+      divergencias.push({
+        id: row.id,
+        nome: row.name,
+        motivo: `No site está ${remoto.active ? "visível" : "pausado"}; no painel, ${esperadoAtivo ? "visível" : "pausado"}.`,
+      });
+    }
+    const precoLocal = it.entity === "combo" ? row.combo_price : row.price;
+    if (
+      it.entity !== "category" &&
+      remoto.price !== undefined &&
+      reaisParaCentavos(remoto.price) !== reaisParaCentavos(precoLocal)
+    ) {
+      divergencias.push({
+        id: row.id,
+        nome: row.name,
+        motivo: `Preço no site ${reaisParaCentavos(remoto.price)} centavos; no painel ${reaisParaCentavos(precoLocal)} centavos.`,
+      });
+    }
+    if (row.pizza_size_prices_cents) parcial = true;
+  }
+  if (parcial) {
+    observacoes.push(
+      "Preços por tamanho e tamanhos de pizza não aparecem na leitura do site; foram confirmados pela resposta de gravação do site, não por releitura.",
+    );
+  }
+  return { nivel: parcial ? "parcial" : "completa", divergencias, observacoes };
+}

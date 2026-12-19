@@ -45,6 +45,10 @@ import { descontoDeIndicacaoCents, descricaoDoDesconto } from "@/lib/billing/des
 import { descontoDeIndicacaoDoBanco } from "@/lib/billing/descontoDeIndicacao.server";
 import { TERMS_VERSION } from "@/lib/legal/terms";
 import {
+  concluirConvite,
+  validarConviteParaCadastro,
+} from "@/lib/integracoes/muse/demonstracoes.server";
+import {
   hasErrors,
   normalizeEmail,
   onlyDigits,
@@ -74,6 +78,13 @@ export type SignupInput = {
    * conta para quem já provou sua identidade pelo Google.
    */
   googleAccessToken?: string;
+  /**
+   * Convite da integração Muse (link /convite/<token>). Quando presente, o
+   * cadastro é exatamente o mesmo — senha, plano, termos e pagamento são do
+   * próprio responsável —, e no fim o cardápio preparado na demonstração é
+   * gravado na loja nova. O convite só vale para o e-mail convidado.
+   */
+  conviteToken?: string;
 };
 
 export type SignupResult = {
@@ -360,6 +371,9 @@ export const createAccount = createServerFn({ method: "POST" })
       throw new Error("Revise os dados do responsável.");
     }
     if (hasErrors(validateCompanyStep(d.company))) throw new Error("Revise os dados da empresa.");
+    if (d.conviteToken !== undefined && !/^[A-Za-z0-9_-]{43}$/.test(String(d.conviteToken))) {
+      throw new Error("Link de convite inválido. Peça um novo link.");
+    }
     return d;
   })
   .handler(async ({ data }): Promise<SignupResult> => {
@@ -373,6 +387,12 @@ export const createAccount = createServerFn({ method: "POST" })
 
     const planCode = data.planCode as PlanCode;
     const email = normalizeEmail(data.owner.email);
+
+    // Convite do Muse: conferido ANTES de criar qualquer coisa. Convite
+    // vencido, já usado ou para outro e-mail para aqui, sem conta órfã.
+    if (data.conviteToken) {
+      await validarConviteParaCadastro(supabaseAdmin as never, data.conviteToken, email);
+    }
 
     // Detalhe técnico na mensagem de erro. Desligado por padrão; só muda o
     // texto do erro, nunca o que é criado.
@@ -528,6 +548,14 @@ export const createAccount = createServerFn({ method: "POST" })
       };
       const concluir = async <T>(resultado: T): Promise<T> => {
         await ligarIndicacao();
+        // Cardápio preparado pelo Muse entra na loja nova. Nunca derruba o
+        // cadastro: se falhar, a demonstração fica marcada e o Muse retoma.
+        if (data.conviteToken) {
+          await concluirConvite(supabaseAdmin as never, {
+            token: data.conviteToken,
+            companyId: lojaCriada,
+          });
+        }
         return resultado;
       };
 

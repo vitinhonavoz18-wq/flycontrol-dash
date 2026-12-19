@@ -1,0 +1,257 @@
+# Integração Muse → FlyDelivery
+
+O agente Muse fala com o painel FlyDelivery por uma porta própria, com uma
+chave própria. Com ela o Muse monta demonstrações de cardápio para
+prospects, convida o lojista a criar a conta e altera cardápios de lojas
+autorizadas — sem abrir o painel a cada pedido.
+
+> **Estado honesto:** o código está pronto e testado em ambiente isolado. O
+> Muse só pode ser considerado **conectado** depois de uma chamada real dele
+> com a chave (a tela Integrações → Muse mostra "Último uso").
+
+---
+
+## 1. Os dados que vão para o Muse
+
+| Nome no Muse            | Valor                                                     |
+| ----------------------- | --------------------------------------------------------- |
+| `FLYDELIVERY_BASE_URL`  | `https://flydelivery.app/api/integrations/muse/v1`        |
+| `FLYDELIVERY_API_KEY`   | gerada em **Admin → Integrações → Muse** (aparece 1 vez)  |
+| Contrato (OpenAPI 3.1)  | `https://flydelivery.app/api/integrations/muse/v1/openapi.json` (cópia em `docs/muse-openapi.json`) |
+
+Toda chamada leva o cabeçalho:
+
+```
+Authorization: Bearer <FLYDELIVERY_API_KEY>
+```
+
+Escritas (POST/PATCH) levam também `Idempotency-Key: <texto único por pedido>`.
+
+**Nunca** vão para o Muse: chaves do Supabase, senhas, `api_key` de loja,
+`menu_sync_token`, segredos do CRM. A API não devolve nenhum deles.
+
+---
+
+## 2. Como gerar a chave (administrador global)
+
+1. Entre no painel com a conta de administrador da plataforma.
+2. Menu **Administração global → Integrações → Muse**.
+3. Em **Emitir nova chave**: dê um nome (ex.: "Muse — operação"), marque as
+   permissões, escolha as lojas (ou deixe só "incluir lojas criadas pela
+   integração"), e, se quiser, uma validade.
+4. Clique **Emitir chave**. A chave aparece **uma vez** numa janela, com o
+   botão **Copiar chave**. Cole direto no gerenciador de credenciais do Muse.
+5. Feche a janela. Dali em diante a tela mostra só `fdk_live_abcd••••`.
+
+Permissões disponíveis (marque só o necessário):
+
+| Permissão          | Deixa o Muse…                                              |
+| ------------------ | ---------------------------------------------------------- |
+| `stores:read`      | localizar e consultar lojas autorizadas                    |
+| `stores:write`     | editar dados comerciais e visuais da loja                  |
+| `accounts:create`  | montar demonstrações e convidar o lojista a criar a conta  |
+| `menu:read`        | ler o cardápio                                             |
+| `menu:write`       | alterar itens (preço, pausar, reativar, arquivar, criar)   |
+| `menu:import`      | importar cardápio em lote                                  |
+| `menu:publish`     | publicar no cardápio online e conferir lá                  |
+
+O que a chave **nunca** faz, mesmo com todas as permissões: emitir chaves,
+aumentar as próprias permissões, se autorizar em lojas, mexer em finanças,
+trocar dono, redefinir senha ou excluir conta.
+
+Botões de cada chave: **Testar conexão** (sem gravar nada), **Histórico**,
+**Trocar chave** (a antiga para na hora, permissões e lojas vão para a nova),
+**Suspender / Reativar**, **Revogar** (definitivo).
+
+---
+
+## 3. Como cadastrar no Muse
+
+O suporte do Muse a HTTP autenticado/OpenAPI **não pôde ser verificado** daqui
+(não temos acesso ao Muse). Há três caminhos, do melhor para o mais simples:
+
+1. **Muse importa OpenAPI:** aponte para a URL do contrato acima e configure a
+   autenticação "Bearer token" com a credencial `FLYDELIVERY_API_KEY`.
+2. **Muse tem "ferramenta HTTP" genérica:** cadastre `FLYDELIVERY_BASE_URL` e
+   `FLYDELIVERY_API_KEY` no gerenciador de credenciais e use os exemplos da
+   seção 5 (método, caminho, cabeçalhos e corpo JSON).
+3. **Muse não chama HTTP:** use uma ponte que chama — por exemplo um fluxo no
+   n8n (nó "HTTP Request", credencial do tipo *Header Auth* com
+   `Authorization: Bearer …`) que o Muse aciona. A credencial fica guardada no
+   n8n, não no texto do Muse.
+
+Primeiro teste (não grava nada):
+
+```bash
+curl -s https://flydelivery.app/api/integrations/muse/v1/ping -H "Authorization: Bearer $FLYDELIVERY_API_KEY"
+```
+
+Resposta esperada: `"ok": true`, a lista de permissões e quantas lojas a chave
+alcança. Depois disso a tela do admin passa a mostrar o "Último uso".
+
+### Restringir a operadores autorizados
+
+- Guarde a chave **só** no gerenciador de credenciais do Muse (ou do n8n). Não
+  cole em conversa, planilha, e-mail ou WhatsApp.
+- No Muse, deixe a ferramenta/credencial do FlyDelivery disponível apenas para
+  os usuários ou workspaces da equipe comercial que podem operar lojas.
+- Uma chave por uso: uma só de leitura/demonstração para o comercial, outra
+  com `menu:write`/`menu:publish` para quem atende lojistas.
+- Validade curta para chaves de teste; **Revogar** quando alguém sair.
+- Limite por minuto (padrão 60) segura um laço descontrolado.
+
+---
+
+## 4. O que cada estado significa
+
+| Estado                    | Quer dizer                                                              |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `simulacao`               | só mostrou o antes/depois (`dry_run: true`); nada foi gravado           |
+| `rascunho`                | demonstração guardada; não é loja, não cobra, não recebe pedido         |
+| `aguardando_ativacao`     | convite enviado / conta criada mas sem cardápio online ainda            |
+| `salvo_no_painel`         | gravado no painel; não foi enviado ao site (sem `menu:publish` ou `publicar:false`) |
+| `sincronizacao_pendente`  | gravado no painel; parte não chegou ao site. Chame `POST /stores/{id}/publish` |
+| `publicado`               | gravado e **conferido** no cardápio online                              |
+
+Dinheiro: **todo campo `*_centavos` é inteiro em centavos** (`4990` = R$ 49,90).
+Também é aceito `preco_texto: "R$ 49,90"`; se vierem os dois e discordarem,
+o item é recusado. Preço que o Muse não conseguiu ler vai como
+`preco_ilegivel: true` — nunca como zero. Nada é descartado em silêncio: cada
+recusa volta com o caminho da linha (`categorias[1].itens[3]`) e o motivo.
+
+Preço por tamanho (pizzas) é conferido no site apenas no preço-base; quando a
+resposta traz `verificacao.nivel = "parcial"`, a observação diz o que não deu
+para conferir de fora.
+
+---
+
+## 5. Os três pedidos do dia a dia
+
+### "Monte uma demonstração para a Pizzaria Horizonte com este PDF"
+
+O Muse lê o PDF e manda o cardápio estruturado (modelo em
+`GET /modelo-cardapio`):
+
+```http
+POST /demos
+Idempotency-Key: demo-horizonte-001
+{
+  "ref": "pizzaria-horizonte",
+  "loja": { "nome": "Pizzaria Horizonte", "cidade": "Salvador", "telefone": "71999990000" },
+  "cardapio": {
+    "tamanhos": [ { "nome": "Média", "preco_centavos": 4490 }, { "nome": "Grande", "preco_texto": "R$ 54,90" } ],
+    "categorias": [
+      { "nome": "Pizzas", "pizza": true,
+        "itens": [ { "ref": "calabresa", "nome": "Calabresa", "precos_por_tamanho_centavos": { "Média": 4490, "Grande": 4990 } } ] }
+    ],
+    "bebidas": [ { "nome": "Coca-Cola 2 L", "preco_centavos": 1400 } ]
+  }
+}
+```
+
+Resposta (resumo): `201`, `"estado": "rascunho"`, `previa.url` =
+`https://flydelivery.app/previa/<token>` (privada, sem pedidos, fora de busca,
+vale 7 dias). Repetir com a mesma `Idempotency-Key` devolve a mesma demo, sem o
+link — para outro link, `POST /demos/{id}/preview`.
+
+### "O cliente fechou. Crie a conta e aproveite o cardápio"
+
+```http
+POST /demos/{id}/invite
+Idempotency-Key: convite-horizonte-001
+{ "email": "dono@exemplo.com", "nome": "Nome do Responsável", "whatsapp": "71999990000" }
+```
+
+Resposta: `convite.url` = `https://flydelivery.app/convite/<token>`. O
+responsável abre, cai no **cadastro oficial** já preenchido, define a própria
+senha, escolhe o plano, aceita os termos e paga se o plano exigir — nada disso
+é feito pelo Muse. Quando o cadastro termina, o cardápio da demonstração entra
+na loja nova sozinho e a loja passa a ser autorizada para a chave (se
+"incluir lojas criadas" estiver ligado). Acompanhe com `GET /demos/{id}`
+(`pendencias` diz exatamente o que falta). Com a loja ativa:
+`POST /stores/{loja}/publish` envia ao cardápio online e devolve o link oficial
+(`https://cardapio.flydelivery.app/<loja>`).
+
+### "Na unidade Pituba, altere só a Calabresa grande para R$ 49,90 e pause a Coca-Cola de 2 L"
+
+1. `GET /stores?busca=pituba` → se vier `"ambiguo": true`, o Muse pergunta qual.
+2. (opcional) mesmo pedido com `"dry_run": true` para ver o antes/depois.
+3. Aplicar:
+
+```http
+POST /stores/{loja}/catalog/changes
+Idempotency-Key: pituba-2026-12-19-001
+{
+  "alteracoes": [
+    { "acao": "alterar_preco", "alvo": { "nome": "Calabresa" }, "tamanho": "Grande", "preco_texto": "R$ 49,90" },
+    { "acao": "pausar", "alvo": { "nome": "Coca-Cola 2 L" } }
+  ]
+}
+```
+
+Resposta (resumo):
+
+```json
+{
+  "ok": true,
+  "estado": "publicado",
+  "resultados": [
+    { "acao": "alterar_preco", "status": "ok", "diferencas": [ { "campo": "preco_centavos[Grande]", "antes": "R$ 54,90", "depois": "R$ 49,90" } ] },
+    { "acao": "pausar", "status": "ok", "diferencas": [ { "campo": "disponivel", "antes": true, "depois": false } ] }
+  ],
+  "link_do_cardapio": "https://cardapio.flydelivery.app/<loja>",
+  "operacao_id": "…"
+}
+```
+
+Só a Grande muda; Média, outras pizzas e outras unidades ficam intactas.
+
+### Regras de proteção que o Muse vai encontrar
+
+- Loja não autorizada → `404` (igual a loja inexistente).
+- Corpo citando outra loja → `400 lojas_misturadas`.
+- Mesma `Idempotency-Key` com conteúdo diferente → `422 idempotency_key_reutilizada`.
+- Item alterado pelo lojista depois da leitura (`versao_esperada`) → `conflito`, nada sobrescrito.
+- Arquivar mais de 5 itens de uma vez ou `modo: "substituir"` → primeiro
+  `dry_run: true`, que devolve `confirmacao.token` (30 min, preso à loja e à
+  versão do cardápio); depois o mesmo pedido com `"confirmacao": "<token>"`.
+  Substituição arquiva (não apaga) o que não veio, apenas nos tipos enviados.
+- Chave suspensa `403`, revogada/vencida `401`, excesso `429`.
+
+---
+
+## 6. Implantação
+
+1. **Banco:** a migração `supabase/migrations/20261221120000_integracao_muse.sql`
+   vai junto com o merge na `main` (fluxo "Migrações do banco"). Para aplicar à
+   mão: colar `docs/APLICAR-NO-SUPABASE-integracao-muse.sql` no SQL Editor do
+   Supabase. Ela só cria tabelas novas `integration_*` e recria gatilhos de
+   "última alteração" que já existiam; pode rodar duas vezes.
+2. **Painel:** merge do PR na `main` → o fluxo "Deploy to Cloudflare Workers"
+   publica. Nenhuma variável nova é obrigatória. `FLYCONTROL_PUBLIC_URL`
+   (nome antigo, mantido) define o endereço dos links de prévia/convite; sem
+   ela, vale o endereço por onde a chamada chegou.
+3. **Admin:** emitir a chave (seção 2) e cadastrar no Muse (seção 3).
+4. **Teste real:** o Muse chama `GET /ping`. Só então a integração está conectada.
+
+## 7. Reversão
+
+- **Desligar já, sem mexer em código:** Admin → Integrações → Muse → **Suspender**
+  (volta com Reativar) ou **Revogar** (definitivo).
+- **Tirar a funcionalidade:** reverter o PR na `main` (o deploy tira a rota).
+- **Tirar as tabelas:** depois de tirar a rota, rodar
+  `docs/REVERTER-NO-SUPABASE-integracao-muse.sql`. Apaga histórico,
+  demonstrações e convites da integração; **não** toca em lojas, contas,
+  cardápios, pedidos e cobranças.
+
+## 8. Onde está no código
+
+- `src/routes/api/integrations.muse.v1.$.ts` — a porta HTTP.
+- `src/lib/integracoes/muse/` — chave, permissões, dinheiro, modelo de
+  cardápio, alterações, importação, publicação, demonstração/convite, OpenAPI.
+- `src/components/admin/integracoes/MuseIntegracaoAdmin.tsx` e
+  `src/routes/_app/admin/integracoes/muse.tsx` — a tela do admin.
+- `src/routes/previa.$token.tsx`, `src/routes/convite.$token.tsx` — páginas públicas.
+- `src/lib/signup/signup.functions.ts` — o cadastro oficial aceita `conviteToken`.
+- Testes: `src/lib/integracoes/muse/muse.cenarios.test.ts` (cenários de ponta a
+  ponta em ambiente isolado) e `unidades.test.ts`.
