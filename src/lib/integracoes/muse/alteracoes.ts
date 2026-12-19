@@ -227,7 +227,9 @@ export function localizar(cat: Catalogo, alvo: Alvo | undefined, tamanho?: strin
 const CAMPOS_EDITAVEIS: Record<string, Tipo[]> = {
   nome: TIPOS,
   descricao: ["categoria", "produto", "bebida", "combo"],
-  imagem_url: ["categoria", "produto", "bebida", "combo"],
+  // Adicional com foto: a coluna `menu_extras.image_url` vem da migração
+  // 20261222120000. Borda fica de fora: o site não mostra foto de borda.
+  imagem_url: ["categoria", "produto", "bebida", "combo", "adicional"],
   ingredientes: ["produto"],
   ordem: ["categoria", "tamanho"],
 };
@@ -612,6 +614,7 @@ export function valoresDeInsercao(
       extra_type: tipo === "borda" ? "borda" : "adicional",
       active: item.disponivel !== false,
       ...(mapa ? { pizza_size_prices_cents: mapa } : {}),
+      ...(tipo === "adicional" && item.imagemUrl ? { image_url: item.imagemUrl } : {}),
     };
   }
   return {

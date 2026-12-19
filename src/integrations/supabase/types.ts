@@ -2809,6 +2809,7 @@ export type Database = {
           external_source: string | null;
           extra_type: string;
           id: string;
+          image_url: string | null;
           last_synced_at: string | null;
           name: string;
           pizzeria_id: string;
@@ -2822,6 +2823,7 @@ export type Database = {
           external_source?: string | null;
           extra_type: string;
           id?: string;
+          image_url?: string | null;
           last_synced_at?: string | null;
           name: string;
           pizzeria_id: string;
@@ -2835,6 +2837,7 @@ export type Database = {
           external_source?: string | null;
           extra_type?: string;
           id?: string;
+          image_url?: string | null;
           last_synced_at?: string | null;
           name?: string;
           pizzeria_id?: string;
