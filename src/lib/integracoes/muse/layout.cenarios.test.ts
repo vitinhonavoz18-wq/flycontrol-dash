@@ -307,7 +307,7 @@ describe("site fora do ar e retomada", () => {
 
 it("o contrato publica definirLayout e o campo layout, sem segredos", () => {
   const oa = OPENAPI_MUSE(BASE) as any;
-  expect(oa.info.version).toBe("1.2.0");
+  expect(oa.info.version).toBe("1.3.0");
   const texto = JSON.stringify(oa);
   expect(texto).toContain('"operationId":"definirLayout"');
   expect(oa.paths["/stores/{lojaId}/layout"].patch.operationId).toBe("definirLayout");

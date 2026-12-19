@@ -19,6 +19,7 @@
  * "Publicado" só depois de LER o cardápio do site e conferir.
  */
 import { deriveRestBase, normalizeExternalId, syncToExternal } from "@/utils/menuSync";
+import { paraEnderecoComCache } from "@/lib/midia/enderecoComCache";
 import { chaveDoNome } from "./cardapioMuse";
 import { reaisParaCentavos } from "./dinheiro";
 import { ou, type Db } from "./db";
@@ -44,6 +45,13 @@ export type ResultadoDaFila = {
   falhas: { entidade: string; id: string; nome: string | null; erro: string }[];
   /** Itens que chegaram ao site nesta rodada (para a verificação). */
   publicados: { entity: string; id: string }[];
+  /**
+   * Itens que saíram da fila SEM ir ao site, com o motivo registrado:
+   * arquivado que nunca foi publicado, produto sem categoria. Não travam a
+   * publicação do resto — como o garçom que tira da comanda o prato que a
+   * cozinha já avisou que saiu do cardápio, em vez de segurar a mesa inteira.
+   */
+  ignorados: { entidade: string; id: string; nome: string | null; motivo: string }[];
   /** Capa conferida na ficha que o site devolveu ao gravar a loja. */
   capaNoSite?: ConferenciaDaCapa;
   /** Layout dos cards conferido na mesma ficha. */
@@ -198,6 +206,9 @@ function dadosParaOSite(entity: string, row: any, categoria: any | null): Record
         active: row.active !== false,
         pizza_size_prices_cents: row.pizza_size_prices_cents ?? undefined,
         max_quantity: row.max_quantity ?? undefined,
+        // Foto do adicional. Só vai quando a coluna existe na linha (antes da
+        // migração 20261222120000 ela não existe e o campo nem é enviado).
+        ...(row.image_url !== undefined ? { image_url: row.image_url ?? null } : {}),
       };
     case "restaurant": {
       const d: Record<string, unknown> = {};
@@ -280,6 +291,7 @@ export async function processarFila(
     pendentes: 0,
     falhas: [],
     publicados: [],
+    ignorados: [],
   };
 
   const loja = ou<Loja | null>(
@@ -310,6 +322,8 @@ export async function processarFila(
     return resultado;
   }
 
+  // Daqui em diante a loja tem site (conferido logo acima).
+  const lojaComSite = { ...loja, sync_endpoint: loja.sync_endpoint };
   let site: Record<string, any[]> | null | undefined;
   const lerSite = async () => (site === undefined ? (site = await lerCardapioDoSite(loja)) : site);
   const reivindicados = new Set<string>();
@@ -337,6 +351,42 @@ export async function processarFila(
         .update({ status, attempts: (passo.attempts ?? 0) + 1, last_error: erro })
         .eq("id", passo.id);
     };
+    // Um item com problema não derruba a publicação inteira (antes, um erro
+    // de banco num único passo virava "erro_interno" para a operação toda):
+    // o passo fica pendente com o motivo, e a fila segue para o próximo.
+    try {
+      const r = await processarPasso(passo, marcar);
+      if (r === "site_caiu") siteCaiu = true;
+    } catch (e) {
+      const msg = `Falha interna ao enviar este item: ${e instanceof Error ? e.message : String(e)}`;
+      console.error("[muse] passo da fila falhou", passo.entity, passo.entity_id, msg);
+      try {
+        await marcar("pending", msg.slice(0, 500));
+      } catch {
+        /* o registro do erro não pode derrubar a fila */
+      }
+      resultado.pendentes += 1;
+      resultado.falhas.push({ entidade: passo.entity, id: passo.entity_id, nome: null, erro: msg });
+    }
+  }
+  return resultado;
+
+  async function processarPasso(
+    passo: any,
+    marcar: (status: "done" | "pending" | "failed", erro: string | null) => Promise<void>,
+  ): Promise<"ok" | "site_caiu"> {
+    const ignorar = async (row: any, motivo: string) => {
+      // "done" com o motivo em last_error: sai da fila (não trava mais nada)
+      // e o registro fica para quem for conferir depois.
+      await marcar("done", `Ignorado: ${motivo}`);
+      resultado.ignorados.push({
+        entidade: passo.entity,
+        id: passo.entity_id,
+        nome: row?.name ?? null,
+        motivo,
+      });
+      return "ok" as const;
+    };
 
     let row: any = null;
     if (passo.entity === "restaurant") {
@@ -361,7 +411,7 @@ export async function processarFila(
         nome: null,
         erro: "Item não existe mais nesta loja.",
       });
-      continue;
+      return "ok";
     }
 
     let categoria: any = null;
@@ -381,12 +431,31 @@ export async function processarFila(
     if (acao !== "create" && passo.entity !== "restaurant" && !row.external_id) acao = "create";
     if (acao === "create" && row.external_id) acao = "update";
 
+    // Arquivado e nunca publicado: no site ele não existe, e arquivado ele
+    // não deve passar a existir. Não há nada a enviar.
+    if (passo.entity !== "restaurant" && !row.external_id && row.active === false) {
+      return ignorar(row, "arquivado e nunca publicado no site; nada a enviar.");
+    }
+
     if (passo.entity === "product" && row.product_type !== "beverage" && !categoria?.external_id) {
-      const msg = "A categoria deste produto ainda não está no site.";
-      await marcar("pending", msg);
-      resultado.pendentes += 1;
-      resultado.falhas.push({ entidade: passo.entity, id: row.id, nome: row.name, erro: msg });
-      continue;
+      if (row.external_id) {
+        // Já está no site, mas a categoria sumiu (ou não chegou lá): manda só
+        // ligar/desligar, sem mexer na categoria dele no site.
+        acao = "status";
+      } else if (!categoria) {
+        return ignorar(
+          row,
+          row.category_id
+            ? "a categoria deste produto não existe mais; ele volta para a fila quando ganhar uma categoria."
+            : "produto sem categoria; ele volta para a fila quando ganhar uma categoria.",
+        );
+      } else {
+        const msg = "A categoria deste produto ainda não está no site.";
+        await marcar("pending", msg);
+        resultado.pendentes += 1;
+        resultado.falhas.push({ entidade: passo.entity, id: row.id, nome: row.name, erro: msg });
+        return "ok";
+      }
     }
 
     let externalId: string | undefined = row.external_id ?? undefined;
@@ -413,9 +482,9 @@ export async function processarFila(
         acao === "status"
           ? { value: passo.entity === "product" ? visivel(row) : row.active !== false }
           : dadosParaOSite(passo.entity, row, categoria),
-      pizzeriaSlug: loja.slug,
-      pizzeriaApiKey: loja.api_key,
-      syncEndpoint: loja.sync_endpoint,
+      pizzeriaSlug: lojaComSite.slug,
+      pizzeriaApiKey: lojaComSite.api_key,
+      syncEndpoint: lojaComSite.sync_endpoint,
       silencioso: true,
       repetirEmFalhaDeRede: acao !== "create",
     });
@@ -434,10 +503,10 @@ export async function processarFila(
       if (
         ["timeout", "cors_error", "network_error", "html_response", "404"].includes(String(r.error))
       ) {
-        siteCaiu = true;
         resultado.estadoDoSite = "indisponivel";
+        return "site_caiu";
       }
-      continue;
+      return "ok";
     }
 
     if (passo.entity !== "restaurant") {
@@ -453,7 +522,7 @@ export async function processarFila(
         await marcar("pending", msg);
         resultado.pendentes += 1;
         resultado.falhas.push({ entidade: passo.entity, id: row.id, nome: row.name, erro: msg });
-        continue;
+        return "ok";
       }
       await db.from(TABELA[passo.entity]).update(campos).eq("id", row.id).eq("pizzeria_id", lojaId);
     }
@@ -486,8 +555,18 @@ export async function processarFila(
     await marcar("done", null);
     resultado.processados += 1;
     resultado.publicados.push({ entity: passo.entity, id: row.id });
+    return "ok";
   }
-  return resultado;
+}
+
+/** A imagem do painel é a que o site tem? (vazio e nulo contam como "sem imagem") */
+function imagemConferida(local: unknown, remoto: any): boolean {
+  if (!remoto || !Object.prototype.hasOwnProperty.call(remoto, "image_url")) return false;
+  // O envio troca endereços do Supabase pelo endereço com cache (o mesmo que
+  // o cliente recebe); a conferência compara com o que de fato foi enviado.
+  const a = typeof local === "string" && local ? paraEnderecoComCache(local) : null;
+  const b = typeof remoto.image_url === "string" && remoto.image_url ? remoto.image_url : null;
+  return a === b;
 }
 
 export type Verificacao = {
@@ -527,6 +606,7 @@ export async function verificarNoSite(
   const divergencias: Verificacao["divergencias"] = [];
   const observacoes: string[] = [];
   let parcial = false;
+  let semImagemNaLeitura = false;
   for (const it of conferir) {
     const row = ou<any>(
       await db
@@ -590,6 +670,31 @@ export async function verificarNoSite(
       });
     }
     if (row.pizza_size_prices_cents) parcial = true;
+    // Imagem: confere quando a leitura do site traz o campo; quando não traz,
+    // a conferência fica "parcial" e diz isso (não finge ter conferido).
+    if (
+      (it.entity === "category" || it.entity === "extra") &&
+      row.image_url !== undefined &&
+      !imagemConferida(row.image_url, remoto)
+    ) {
+      if (Object.prototype.hasOwnProperty.call(remoto, "image_url")) {
+        divergencias.push({
+          id: row.id,
+          nome: row.name,
+          motivo: row.image_url
+            ? "No site a imagem não é a mesma do painel."
+            : "No site ainda há uma imagem; no painel ela foi removida.",
+        });
+      } else {
+        semImagemNaLeitura = true;
+      }
+    }
+  }
+  if (semImagemNaLeitura) {
+    parcial = true;
+    observacoes.push(
+      "A leitura do cardápio do site não informa a imagem de categorias e adicionais; a imagem foi aceita pelo site na gravação, mas não foi conferida por releitura.",
+    );
   }
   if (parcial) {
     observacoes.push(
