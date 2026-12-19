@@ -170,7 +170,7 @@ function mapExternalType(type: string, data?: any): MenuType {
 
 export async function syncToExternal(
   params: SyncParams,
-): Promise<{ success: boolean; externalId?: string; error?: string }> {
+): Promise<{ success: boolean; externalId?: string; error?: string; dados?: unknown }> {
   const { type, action, externalId, data, pizzeriaSlug, pizzeriaApiKey, syncEndpoint } = params;
   const log: (...args: unknown[]) => void = params.silencioso ? () => {} : console.log;
 
@@ -361,7 +361,9 @@ export async function syncToExternal(
         return { success: false, error: `api_error:${errorMsg}` };
       }
       const newId = parsed?.id ?? parsed?.data?.id ?? parsed?.[externalType]?.id ?? externalId;
-      return { success: true, externalId: newId };
+      // `dados`: o que o site diz ter gravado (a ficha da loja, no caso do
+      // restaurante). Serve para conferir a gravação sem outra viagem.
+      return { success: true, externalId: newId, dados: parsed?.data ?? undefined };
     }
 
     // Non-2xx that isn't 401/403/404 — try to surface API error message.

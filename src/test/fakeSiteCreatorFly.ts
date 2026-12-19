@@ -141,8 +141,10 @@ export function criarSiteFalso(): SiteFalso {
           resposta = json(201, { success: true, data: { id: novo.id } });
         }
       } else if (metodo === "PUT" && tipo === "restaurant") {
+        // Como o SiteCreatorFly de verdade: grava só os campos conhecidos e
+        // devolve a ficha da loja inteira depois de gravar.
         Object.assign(loja.restaurant, corpo);
-        resposta = json(200, { success: true });
+        resposta = json(200, { success: true, data: { ...loja.restaurant } });
       } else if (metodo === "PUT" || metodo === "PATCH") {
         const alvo = tabela(tipo).find((x) => x.id === id);
         if (!alvo) return json(404, { success: false, error: "not found" });

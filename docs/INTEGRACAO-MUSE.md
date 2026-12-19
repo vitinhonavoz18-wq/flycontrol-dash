@@ -13,11 +13,11 @@ autorizadas — sem abrir o painel a cada pedido.
 
 ## 1. Os dados que vão para o Muse
 
-| Nome no Muse            | Valor                                                     |
-| ----------------------- | --------------------------------------------------------- |
-| `FLYDELIVERY_BASE_URL`  | `https://flydelivery.app/api/integrations/muse/v1`        |
-| `FLYDELIVERY_API_KEY`   | gerada em **Admin → Integrações → Muse** (aparece 1 vez)  |
-| Contrato (OpenAPI 3.1)  | `https://flydelivery.app/api/integrations/muse/v1/openapi.json` (cópia em `docs/muse-openapi.json`) |
+| Nome no Muse           | Valor                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------- |
+| `FLYDELIVERY_BASE_URL` | `https://flydelivery.app/api/integrations/muse/v1`                                                  |
+| `FLYDELIVERY_API_KEY`  | gerada em **Admin → Integrações → Muse** (aparece 1 vez)                                            |
+| Contrato (OpenAPI 3.1) | `https://flydelivery.app/api/integrations/muse/v1/openapi.json` (cópia em `docs/muse-openapi.json`) |
 
 Toda chamada leva o cabeçalho:
 
@@ -45,15 +45,15 @@ Escritas (POST/PATCH) levam também `Idempotency-Key: <texto único por pedido>`
 
 Permissões disponíveis (marque só o necessário):
 
-| Permissão          | Deixa o Muse…                                              |
-| ------------------ | ---------------------------------------------------------- |
-| `stores:read`      | localizar e consultar lojas autorizadas                    |
-| `stores:write`     | editar dados comerciais e visuais da loja                  |
-| `accounts:create`  | montar demonstrações e convidar o lojista a criar a conta  |
-| `menu:read`        | ler o cardápio                                             |
-| `menu:write`       | alterar itens (preço, pausar, reativar, arquivar, criar)   |
-| `menu:import`      | importar cardápio em lote                                  |
-| `menu:publish`     | publicar no cardápio online e conferir lá                  |
+| Permissão         | Deixa o Muse…                                             |
+| ----------------- | --------------------------------------------------------- |
+| `stores:read`     | localizar e consultar lojas autorizadas                   |
+| `stores:write`    | editar dados comerciais e visuais da loja                 |
+| `accounts:create` | montar demonstrações e convidar o lojista a criar a conta |
+| `menu:read`       | ler o cardápio                                            |
+| `menu:write`      | alterar itens (preço, pausar, reativar, arquivar, criar)  |
+| `menu:import`     | importar cardápio em lote                                 |
+| `menu:publish`    | publicar no cardápio online e conferir lá                 |
 
 O que a chave **nunca** faz, mesmo com todas as permissões: emitir chaves,
 aumentar as próprias permissões, se autorizar em lojas, mexer em finanças,
@@ -76,7 +76,7 @@ O suporte do Muse a HTTP autenticado/OpenAPI **não pôde ser verificado** daqui
    `FLYDELIVERY_API_KEY` no gerenciador de credenciais e use os exemplos da
    seção 5 (método, caminho, cabeçalhos e corpo JSON).
 3. **Muse não chama HTTP:** use uma ponte que chama — por exemplo um fluxo no
-   n8n (nó "HTTP Request", credencial do tipo *Header Auth* com
+   n8n (nó "HTTP Request", credencial do tipo _Header Auth_ com
    `Authorization: Bearer …`) que o Muse aciona. A credencial fica guardada no
    n8n, não no texto do Muse.
 
@@ -104,14 +104,15 @@ alcança. Depois disso a tela do admin passa a mostrar o "Último uso".
 
 ## 4. O que cada estado significa
 
-| Estado                    | Quer dizer                                                              |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `simulacao`               | só mostrou o antes/depois (`dry_run: true`); nada foi gravado           |
-| `rascunho`                | demonstração guardada; não é loja, não cobra, não recebe pedido         |
-| `aguardando_ativacao`     | convite enviado / conta criada mas sem cardápio online ainda            |
+| Estado                    | Quer dizer                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| `simulacao`               | só mostrou o antes/depois (`dry_run: true`); nada foi gravado                       |
+| `rascunho`                | demonstração guardada; não é loja, não cobra, não recebe pedido                     |
+| `aguardando_ativacao`     | convite enviado / conta criada mas sem cardápio online ainda                        |
 | `salvo_no_painel`         | gravado no painel; não foi enviado ao site (sem `menu:publish` ou `publicar:false`) |
-| `sincronizacao_pendente`  | gravado no painel; parte não chegou ao site. Chame `POST /stores/{id}/publish` |
-| `publicado`               | gravado e **conferido** no cardápio online                              |
+| `sincronizacao_pendente`  | gravado no painel; parte não chegou ao site. Chame `POST /stores/{id}/publish`      |
+| `publicado`               | gravado e **conferido** no cardápio online                                          |
+| `enviado_sem_conferencia` | o site aceitou, mas não devolveu a ficha para conferir (só na capa)                 |
 
 Dinheiro: **todo campo `*_centavos` é inteiro em centavos** (`4990` = R$ 49,90).
 Também é aceito `preco_texto: "R$ 49,90"`; se vierem os dois e discordarem,
@@ -196,8 +197,18 @@ Resposta (resumo):
   "ok": true,
   "estado": "publicado",
   "resultados": [
-    { "acao": "alterar_preco", "status": "ok", "diferencas": [ { "campo": "preco_centavos[Grande]", "antes": "R$ 54,90", "depois": "R$ 49,90" } ] },
-    { "acao": "pausar", "status": "ok", "diferencas": [ { "campo": "disponivel", "antes": true, "depois": false } ] }
+    {
+      "acao": "alterar_preco",
+      "status": "ok",
+      "diferencas": [
+        { "campo": "preco_centavos[Grande]", "antes": "R$ 54,90", "depois": "R$ 49,90" }
+      ]
+    },
+    {
+      "acao": "pausar",
+      "status": "ok",
+      "diferencas": [{ "campo": "disponivel", "antes": true, "depois": false }]
+    }
   ],
   "link_do_cardapio": "https://cardapio.flydelivery.app/<loja>",
   "operacao_id": "…"
@@ -217,6 +228,53 @@ Só a Grande muda; Média, outras pizzas e outras unidades ficam intactas.
   versão do cardápio); depois o mesmo pedido com `"confirmacao": "<token>"`.
   Substituição arquiva (não apaga) o que não veio, apenas nos tipos enviados.
 - Chave suspensa `403`, revogada/vencida `401`, excesso `429`.
+
+### "Coloque este vídeo na capa do cardápio da unidade Pituba"
+
+A capa (o "hero", atrás do nome da loja) é a mesma da aba **Minha Loja →
+Capa do Cardápio**: mesmos campos, mesma pasta de arquivos, mesma
+sincronização com o site. Permissão: **Editar perfil comercial**
+(`stores:write`); para aparecer no cardápio online, também **Publicar**
+(`menu:publish`).
+
+1. Ler o estado atual: `GET /stores/{id}` → campo `capa`
+   (`tipo`: `video` / `imagem` / `nenhum`, `video_url`, `imagem_url`,
+   `programacao_ativa`, `versao`).
+2. Enviar o arquivo: `POST /stores/{id}/hero/media` com o **arquivo cru** no
+   corpo e `Content-Type: video/mp4` (ou `video/webm`, `image/jpeg`,
+   `image/png`, `image/webp`) + `Idempotency-Key`. Devolve `midia.midia_id`.
+   **Isso ainda não muda a capa.**
+   - Limites: vídeo até **25 MB** e até **60 s** (duração conferida em MP4;
+     em WEBM não dá para ler e a resposta avisa); imagem até **10 MB**.
+   - O formato é conferido pelo conteúdo do arquivo, não pelo nome. MOV
+     (formato da Apple) é recusado: não toca em todo celular.
+   - O mesmo arquivo enviado de novo devolve o mesmo `midia_id`, sem cópia.
+   - Alternativa sem envio: em vez de `midia_id`, mandar
+     `{"url": "https://..."}` direto no passo 3 — o FlyDelivery baixa,
+     confere e guarda (só endereços https públicos).
+3. Aplicar: `PATCH /stores/{id}/hero` com `Idempotency-Key`:
+
+```json
+{
+  "tipo": "video",
+  "video": { "midia_id": "muse-3f2a9c0e1b7d4a6f8e2c1d0b9a8f7e6d.mp4" },
+  "imagem": { "url": "https://exemplo.com.br/foto-da-capa.jpg" },
+  "versao_esperada": "<capa.versao lida no passo 1>",
+  "dry_run": true
+}
+```
+
+Com `dry_run: true` volta só o antes/depois. Repetir sem `dry_run`
+aplica. Com vídeo, a `imagem` é a que aparece enquanto o vídeo carrega
+(omitida = mantém a atual; `null` = tira). `{"tipo": "imagem", "imagem": {...}}`
+troca para foto; `{"tipo": "nenhum"}` remove a capa. 4. Resposta: `estado: "publicado"` só depois de conferir a capa na ficha que
+o site devolve ao gravar (`publicacao.capa_no_site.nivel = "completa"`).
+Se o site estiver fora: `sincronizacao_pendente` → `POST /stores/{id}/publish`.
+
+No site, o vídeo toca em repetição, sem som e dentro da página
+(`autoplay muted loop playsinline`), com a imagem da capa como pôster. Se a
+loja tiver **capas programadas por horário**, a resposta avisa: a capa
+definida aqui é a padrão, usada fora desses horários.
 
 ---
 
@@ -255,3 +313,5 @@ Só a Grande muda; Média, outras pizzas e outras unidades ficam intactas.
 - `src/lib/signup/signup.functions.ts` — o cadastro oficial aceita `conviteToken`.
 - Testes: `src/lib/integracoes/muse/muse.cenarios.test.ts` (cenários de ponta a
   ponta em ambiente isolado) e `unidades.test.ts`.
+- Capa do cardápio: `capa.ts` (regras de arquivo e conferência), `capa.server.ts`
+  (armazém e download) e `capa.cenarios.test.ts`.

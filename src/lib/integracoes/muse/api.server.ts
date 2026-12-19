@@ -63,6 +63,25 @@ import {
 import { tokenAleatorio } from "./chave";
 import { ErroDeBanco, ou, sha256Hex, jsonCanonico, type Db } from "./db";
 import { OPENAPI_MUSE } from "./openapi";
+import {
+  capaParaApi,
+  conferirArquivo,
+  FORMATOS,
+  LIMITE_VIDEO_BYTES,
+  LISTA_DE_FORMATOS,
+  caminhoDaMidia,
+  nomeDaMidia,
+  publico,
+} from "./capa";
+import {
+  armazemDoSupabase,
+  gravarMidia,
+  prepararMidia,
+  resumoDosBytes,
+  type ArmazemDeMidia,
+  type ErroDeCampo,
+  type MidiaPreparada,
+} from "./capa.server";
 
 export const PREFIXO_DA_API = "/api/integrations/muse/v1";
 const MAX_CORPO = 512 * 1024;
@@ -73,6 +92,10 @@ export type Dependencias = {
   /** Endereço público do painel (para links de prévia e convite). */
   baseUrl: string;
   agora?: () => Date;
+  /** Armazém dos arquivos da capa. Padrão: a gaveta do Supabase do painel. */
+  armazem?: ArmazemDeMidia;
+  /** Quem baixa arquivos de um endereço (capa por URL). Padrão: fetch. */
+  baixar?: typeof fetch;
 };
 
 const CABECALHOS = {
@@ -98,6 +121,8 @@ type Contexto = {
   params: Record<string, string>;
   url: URL;
   corpo: any;
+  /** Arquivo enviado (só nas rotas que recebem arquivo). */
+  arquivo: { bytes: Uint8Array; tipoConteudo: string } | null;
   operacaoId: string | null;
   agora: Date;
 };
@@ -119,6 +144,8 @@ type Rota = {
   escrita: boolean;
   /** Parâmetro de caminho que identifica a loja (autorização antes do handler). */
   loja?: string;
+  /** Recebe o arquivo cru (vídeo/imagem) em vez de JSON. */
+  corpoBinario?: boolean;
   handler: (ctx: Contexto, loja: any) => Promise<Saida>;
 };
 
@@ -141,7 +168,9 @@ function lojaParaApi(l: any) {
     descricao: l.description ?? null,
     tipo_negocio: l.business_type ?? null,
     logo_url: l.logo_url ?? null,
+    /** Mantido por compatibilidade: a imagem da capa. O estado completo está em `capa`. */
     capa_url: l.hero_image_url ?? null,
+    capa: capaParaApi(l),
     cor_primaria: l.primary_color ?? null,
     cor_secundaria: l.secondary_color ?? null,
     horarios: l.opening_hours ?? null,
@@ -162,6 +191,9 @@ function estadoDaPublicacao(
   if (!fila) return "salvo_no_painel";
   if (fila.estadoDoSite === "sem_site") return "aguardando_ativacao";
   if (fila.pendentes > 0) return "sincronizacao_pendente";
+  // A ficha da loja (com a capa) foi enviada: só conta como publicada se o
+  // que o site devolveu bate com o painel.
+  if (fila.capaNoSite?.divergencias.length) return "sincronizacao_pendente";
   if (!verif || verif.nivel === "nada_a_verificar")
     return fila.processados ? "publicado" : "salvo_no_painel";
   if (verif.nivel === "indisponivel" || verif.divergencias.length) return "sincronizacao_pendente";
@@ -178,6 +210,8 @@ function explicarEstado(estado: string): string {
       return "Gravado no painel. A loja ainda não tem cardápio online (aguardando ativação da conta/pagamento). Será publicado ao chamar /publish depois da ativação.";
     case "salvo_no_painel":
       return "Gravado no painel. Não foi enviado ao cardápio online (sem permissão de publicar ou publicar=false).";
+    case "enviado_sem_conferencia":
+      return "Gravado no painel e aceito pelo cardápio online, mas o site não devolveu a ficha para conferir. Confira abrindo o link do cardápio.";
     default:
       return "";
   }
@@ -197,6 +231,7 @@ function relatorioDaFila(fila: ResultadoDaFila | null, verif: any) {
     pendentes: fila.pendentes,
     falhas: fila.falhas,
     verificacao: verif ?? { nivel: "nada_a_verificar", divergencias: [], observacoes: [] },
+    ...(fila.capaNoSite ? { capa_no_site: fila.capaNoSite } : {}),
   };
 }
 
@@ -449,6 +484,302 @@ const ROTAS: Rota[] = [
           estado,
           explicacao: explicarEstado(estado),
           diferencas,
+          publicacao: relatorioDaFila(fila, null),
+        },
+        estadoDaOperacao: estado === "sincronizacao_pendente" ? "sync_pending" : "succeeded",
+        lojaId: loja.id,
+      };
+    },
+  },
+  {
+    metodo: "POST",
+    padrao: "/stores/:lojaId/hero/media",
+    operationId: "enviarMidiaDaCapa",
+    escopo: "stores:write",
+    escrita: true,
+    loja: "lojaId",
+    corpoBinario: true,
+    handler: async (ctx, loja) => {
+      const { bytes, tipoConteudo } = ctx.arquivo!;
+      const conf = conferirArquivo(bytes);
+      const recusar = (codigo: string, mensagem: string): Saida => ({
+        status: 422,
+        corpo: {
+          ok: false,
+          erro: {
+            codigo,
+            mensagem,
+            detalhes: [{ campo: "arquivo", codigo, mensagem }],
+          },
+        },
+        estadoDaOperacao: "rejected",
+        lojaId: loja.id,
+      });
+      if (!conf.ok) return recusar(conf.codigo, conf.mensagem);
+      if (conf.tipoConteudo !== tipoConteudo)
+        return recusar(
+          "tipo_divergente",
+          `O cabeçalho diz ${tipoConteudo}, mas o arquivo é ${conf.tipoConteudo}. Nada foi gravado.`,
+        );
+      const armazem = ctx.deps.armazem ?? armazemDoSupabase(ctx.deps.db);
+      const midiaId = nomeDaMidia(await resumoDosBytes(bytes), conf.extensao);
+      const caminho = caminhoDaMidia(loja.id, midiaId);
+      const jaExistia = !!(await armazem.endereco(caminho));
+      if (!jaExistia) await armazem.guardar(caminho, bytes, conf.tipoConteudo);
+      return {
+        status: 201,
+        corpo: {
+          ok: true,
+          estado: "arquivo_guardado",
+          explicacao:
+            "Arquivo guardado para esta loja. A capa ainda NÃO mudou: chame definirHero com este midia_id.",
+          midia: {
+            midia_id: midiaId,
+            tipo: conf.tipo,
+            tipo_conteudo: conf.tipoConteudo,
+            bytes: conf.bytes,
+            duracao_segundos: conf.duracaoSegundos,
+            duracao_conferida: conf.duracaoSegundos !== null,
+            ja_existia: jaExistia,
+          },
+        },
+        lojaId: loja.id,
+      };
+    },
+  },
+  {
+    metodo: "PATCH",
+    padrao: "/stores/:lojaId/hero",
+    operationId: "definirHero",
+    escopo: "stores:write",
+    escrita: true,
+    loja: "lojaId",
+    handler: async (ctx, loja) => {
+      const c = ctx.corpo ?? {};
+      const erros: ErroDeCampo[] = [];
+      const permitidos = new Set([
+        "tipo",
+        "video",
+        "imagem",
+        "versao_esperada",
+        "dry_run",
+        "publicar",
+        "loja_id",
+      ]);
+      for (const k of Object.keys(c))
+        if (!permitidos.has(k))
+          erros.push({ campo: k, codigo: "campo_desconhecido", mensagem: "Campo não aceito." });
+      const tipo = c.tipo;
+      if (!["video", "imagem", "nenhum"].includes(tipo))
+        erros.push({
+          campo: "tipo",
+          codigo: "obrigatorio",
+          mensagem: 'Informe "video", "imagem" ou "nenhum".',
+        });
+      if (tipo === "nenhum") {
+        if (c.video !== undefined || c.imagem !== undefined)
+          erros.push({
+            campo: c.video !== undefined ? "video" : "imagem",
+            codigo: "nao_combina",
+            mensagem: 'Com tipo "nenhum" a capa é removida; não envie arquivo.',
+          });
+      }
+      if (tipo === "imagem" && c.video !== undefined)
+        erros.push({
+          campo: "video",
+          codigo: "nao_combina",
+          mensagem: 'Com tipo "imagem" não envie vídeo. Para vídeo, use tipo "video".',
+        });
+      if (tipo === "imagem" && c.imagem === null)
+        erros.push({
+          campo: "imagem",
+          codigo: "obrigatorio",
+          mensagem: 'Para remover a capa use tipo "nenhum".',
+        });
+      if (tipo === "video" && c.video === undefined && !loja.hero_video_url)
+        erros.push({
+          campo: "video",
+          codigo: "obrigatorio",
+          mensagem: "A loja ainda não tem vídeo de capa: envie `video` com `midia_id` ou `url`.",
+        });
+      if (tipo === "video" && c.video === null)
+        erros.push({
+          campo: "video",
+          codigo: "obrigatorio",
+          mensagem: 'Para tirar o vídeo use tipo "imagem" ou "nenhum".',
+        });
+      if (tipo === "imagem" && c.imagem === undefined && !loja.hero_image_url)
+        erros.push({
+          campo: "imagem",
+          codigo: "obrigatorio",
+          mensagem: "A loja ainda não tem imagem de capa: envie `imagem` com `midia_id` ou `url`.",
+        });
+
+      const rejeitar = (lista: ErroDeCampo[]): Saida => ({
+        status: 422,
+        corpo: {
+          ok: false,
+          erro: {
+            codigo: "dados_invalidos",
+            mensagem: "Corrija os campos. Nada foi gravado.",
+            detalhes: lista,
+          },
+        },
+        estadoDaOperacao: "rejected",
+        lojaId: loja.id,
+      });
+      if (erros.length) return rejeitar(erros);
+
+      if (ctx.corpo?.versao_esperada && ctx.corpo.versao_esperada !== loja.updated_at) {
+        return {
+          status: 409,
+          corpo: {
+            ok: false,
+            erro: {
+              codigo: "conflito",
+              mensagem: "A loja foi alterada depois da leitura. Leia de novo antes de mudar.",
+            },
+          },
+          estadoDaOperacao: "rejected",
+          lojaId: loja.id,
+        };
+      }
+
+      // 1) Conferir TODOS os arquivos antes de gravar qualquer coisa.
+      const armazem = ctx.deps.armazem ?? armazemDoSupabase(ctx.deps.db);
+      const baixar = ctx.deps.baixar ?? fetch;
+      const preparadas: Partial<Record<"video" | "imagem", MidiaPreparada>> = {};
+      for (const campo of ["video", "imagem"] as const) {
+        if (c[campo] === undefined || c[campo] === null) continue;
+        const r = await prepararMidia(campo, c[campo], loja.id, armazem, baixar);
+        if (r.ok) preparadas[campo] = r.midia;
+        else erros.push(r.erro);
+      }
+      if (erros.length) return rejeitar(erros);
+
+      const simular = ctx.corpo?.dry_run === true;
+      const descrever = (m: MidiaPreparada) =>
+        m.endereco
+          ? publico(m.endereco)
+          : `(arquivo novo: ${m.midiaId}${m.tamanho ? `, ${(m.tamanho / 1048576).toFixed(1).replace(".", ",")} MB` : ""})`;
+
+      // 2) Montar o "depois" — igual ao que a aba Capa do painel grava.
+      const novo = (campo: "video" | "imagem", url: string | null) =>
+        url ?? (preparadas[campo] ? descrever(preparadas[campo]!) : null);
+      const enderecos: Record<"video" | "imagem", string | null> = { video: null, imagem: null };
+      if (!simular) {
+        // 3) Guardar os arquivos (só agora, com tudo conferido).
+        for (const campo of ["video", "imagem"] as const)
+          if (preparadas[campo]) enderecos[campo] = await gravarMidia(preparadas[campo]!, armazem);
+      }
+      const colunas: Record<string, unknown> = {};
+      if (tipo === "nenhum") {
+        colunas.hero_media_type = "image";
+        colunas.hero_image_url = null;
+        colunas.hero_video_url = null;
+      } else if (tipo === "video") {
+        colunas.hero_media_type = "video";
+        if (preparadas.video) colunas.hero_video_url = enderecos.video ?? novo("video", null);
+        if (preparadas.imagem) colunas.hero_image_url = enderecos.imagem ?? novo("imagem", null);
+        else if (c.imagem === null) colunas.hero_image_url = null;
+      } else {
+        colunas.hero_media_type = "image";
+        if (preparadas.imagem) colunas.hero_image_url = enderecos.imagem ?? novo("imagem", null);
+      }
+
+      const mostrar = (campo: string, v: unknown) =>
+        campo === "hero_media_type" || typeof v !== "string" || v.startsWith("(")
+          ? (v ?? null)
+          : publico(v);
+      const diferencas = Object.entries(colunas)
+        .filter(([k, v]) => (loja[k] ?? null) !== (v ?? null))
+        .map(([k, v]) => ({ campo: k, antes: mostrar(k, loja[k] ?? null), depois: mostrar(k, v) }));
+      const avisos: string[] = [];
+      if (capaParaApi(loja).programacao_ativa)
+        avisos.push(
+          "Esta loja tem capas programadas por horário. A capa definida aqui é a PADRÃO: aparece fora dos horários programados.",
+        );
+      if (tipo === "video" && !colunas.hero_image_url && !loja.hero_image_url)
+        avisos.push(
+          "Sem imagem de capa, o topo fica vazio enquanto o vídeo carrega (ou se o celular bloquear o vídeo). Envie também `imagem`.",
+        );
+      for (const m of Object.values(preparadas))
+        if (m?.tipo === "video" && m.origem === "url" && m.duracaoSegundos == null)
+          avisos.push(
+            "A duração do vídeo não pôde ser lida no arquivo (WEBM); confira se é curto.",
+          );
+
+      if (simular) {
+        return {
+          status: 200,
+          corpo: {
+            ok: true,
+            estado: "simulacao",
+            explicacao: "Nada foi gravado. Repita sem dry_run para aplicar.",
+            diferencas,
+            avisos,
+            versao: loja.updated_at ?? null,
+          },
+          estadoDaOperacao: "succeeded",
+          lojaId: loja.id,
+        };
+      }
+      if (!diferencas.length)
+        return {
+          status: 200,
+          corpo: {
+            ok: true,
+            estado: "sem_alteracoes",
+            diferencas: [],
+            avisos,
+            capa: capaParaApi(loja),
+          },
+          estadoDaOperacao: "succeeded",
+          lojaId: loja.id,
+        };
+
+      // 4) Gravar no painel com controle de versão (o mesmo do editarLoja).
+      const versao = ctx.corpo?.versao_esperada ?? loja.updated_at ?? null;
+      let q = ctx.deps.db.from("pizzerias").update(colunas).eq("id", loja.id);
+      q = versao ? q.eq("updated_at", versao) : q;
+      const linhas = ou<any[]>(await q.select("*"), "definirHero");
+      if (!linhas?.length) {
+        return {
+          status: 409,
+          corpo: {
+            ok: false,
+            erro: {
+              codigo: "conflito",
+              mensagem: "A loja foi alterada no painel durante a gravação. Nada foi sobrescrito.",
+            },
+          },
+          estadoDaOperacao: "rejected",
+          lojaId: loja.id,
+        };
+      }
+      const gravada = linhas[0];
+
+      // 5) Mandar ao cardápio online pela mesma fila da ficha da loja.
+      await enfileirar(ctx.deps.db, loja.id, ctx.operacaoId, [
+        { entity: "restaurant", entity_id: loja.id, action: "update" },
+      ]);
+      const publicar = pedePublicar(ctx) && ctx.chave.escopos.includes("menu:publish");
+      const fila = publicar ? await processarFila(ctx.deps.db, loja.id) : null;
+      let estado: string;
+      if (!publicar) estado = "salvo_no_painel";
+      else if (fila!.estadoDoSite === "sem_site") estado = "aguardando_ativacao";
+      else if (fila!.pendentes || !fila!.capaNoSite) estado = "sincronizacao_pendente";
+      else if (fila!.capaNoSite.nivel !== "completa") estado = "enviado_sem_conferencia";
+      else estado = fila!.capaNoSite.divergencias.length ? "sincronizacao_pendente" : "publicado";
+      return {
+        status: 200,
+        corpo: {
+          ok: true,
+          estado,
+          explicacao: explicarEstado(estado),
+          diferencas,
+          avisos,
+          capa: capaParaApi(gravada),
           publicacao: relatorioDaFila(fila, null),
         },
         estadoDaOperacao: estado === "sincronizacao_pendente" ? "sync_pending" : "succeeded",
@@ -1339,6 +1670,43 @@ function pendenciasDaDemo(d: any, convite: any, agora: Date): string[] {
 // Roteador
 // ---------------------------------------------------------------------------
 
+/**
+ * Lê o arquivo enviado cru (Content-Type do vídeo ou da imagem). Recusa antes
+ * de ler quando o tamanho declarado já passa do limite.
+ */
+async function lerArquivoDoPedido(
+  request: Request,
+): Promise<
+  | { ok: true; bytes: Uint8Array; tipoConteudo: string }
+  | { ok: false; status: number; codigo: string; mensagem: string }
+> {
+  const tipo = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+  if (!FORMATOS[tipo])
+    return {
+      ok: false,
+      status: 415,
+      codigo: "formato_invalido",
+      mensagem: `Envie o arquivo cru com Content-Type de ${LISTA_DE_FORMATOS} (video/mp4, video/webm, image/jpeg, image/png, image/webp).`,
+    };
+  const declarado = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declarado) && declarado > LIMITE_VIDEO_BYTES)
+    return {
+      ok: false,
+      status: 413,
+      codigo: "arquivo_grande_demais",
+      mensagem: "Arquivo acima de 25 MB.",
+    };
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > LIMITE_VIDEO_BYTES)
+    return {
+      ok: false,
+      status: 413,
+      codigo: "arquivo_grande_demais",
+      mensagem: "Arquivo acima de 25 MB.",
+    };
+  return { ok: true, bytes, tipoConteudo: tipo };
+}
+
 function casar(padrao: string, caminho: string): Record<string, string> | null {
   const a = padrao.split("/").filter(Boolean);
   const b = caminho.split("/").filter(Boolean);
@@ -1399,7 +1767,18 @@ export async function atenderMuse(request: Request, deps: Dependencias): Promise
       );
 
     let corpo: any = null;
-    if (metodo === "POST" || metodo === "PATCH") {
+    let arquivo: Contexto["arquivo"] = null;
+    if (rota.corpoBinario) {
+      const lido = await lerArquivoDoPedido(request);
+      if (!lido.ok) return falha(lido.status, lido.codigo, lido.mensagem);
+      arquivo = { bytes: lido.bytes, tipoConteudo: lido.tipoConteudo };
+      // O "corpo" que vale para a repetição (Idempotency-Key) é o resumo do arquivo.
+      corpo = {
+        arquivo_sha256: await resumoDosBytes(lido.bytes),
+        bytes: lido.bytes.length,
+        tipo: lido.tipoConteudo,
+      };
+    } else if (metodo === "POST" || metodo === "PATCH") {
       const texto = await request.text();
       if (texto.length > MAX_CORPO)
         return falha(413, "corpo_grande_demais", "Envio acima de 512 KB. Divida em partes.");
@@ -1460,7 +1839,7 @@ export async function atenderMuse(request: Request, deps: Dependencias): Promise
       operacaoId = inicio.id;
     }
 
-    const ctx: Contexto = { deps, chave, params, url, corpo, operacaoId, agora };
+    const ctx: Contexto = { deps, chave, params, url, corpo, arquivo, operacaoId, agora };
     let saida: Saida;
     try {
       saida = await rota.handler(ctx, loja);
