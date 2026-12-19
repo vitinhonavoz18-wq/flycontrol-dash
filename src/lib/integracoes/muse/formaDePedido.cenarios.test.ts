@@ -457,7 +457,7 @@ describe("conferência no site e contrato", () => {
 
   it("OpenAPI documenta as novas operações (versão menor)", () => {
     const oa: any = OPENAPI_MUSE(BASE);
-    expect(oa.info.version).toBe("1.2.0");
+    expect(oa.info.version).toBe("1.3.0");
     const texto = JSON.stringify(oa);
     expect(texto).toContain("definirFormaDePedido");
     expect(texto).toContain("listarFormasDePedido");

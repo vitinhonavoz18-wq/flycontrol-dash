@@ -29,6 +29,11 @@ import {
   formaParaOSite,
   type MapaDeIdsDoSite,
 } from "@/lib/site/formaDePedidoNoSite";
+import {
+  conferirLayoutNoSite,
+  lerLayoutDoCard,
+  type ConferenciaDoLayout,
+} from "@/lib/site/layoutDoCard";
 
 export type EntradaDaFila = {
   entity: "category" | "product" | "extra" | "pizza_size" | "restaurant" | "combo";
@@ -55,6 +60,8 @@ export type ResultadoDaFila = {
   fichaNoSite?: Record<string, unknown> | null;
   /** Códigos do painel → do site, usados ao enviar a forma de pedido. */
   mapaDoSite?: MapaDeIdsDoSite;
+  /** Layout dos cards conferido na mesma ficha. */
+  layoutNoSite?: ConferenciaDoLayout;
 };
 
 const ORDEM: Record<string, number> = {
@@ -91,6 +98,9 @@ const CAMPOS_DO_SITE_DA_LOJA = [
   "pickup_enabled",
   "primary_color",
   "secondary_color",
+  // Layout dos cards (e as demais configurações do cardápio). O rascunho e o
+  // estado da publicação são retirados no envio (settingsParaOSite).
+  "site_settings",
 ] as const;
 
 export async function enfileirar(
@@ -211,17 +221,16 @@ function dadosParaOSite(
     case "restaurant": {
       const d: Record<string, unknown> = {};
       for (const c of CAMPOS_DO_SITE_DA_LOJA) if (row[c] !== undefined) d[c] = row[c];
-      // Forma de pedido por nicho: só as chaves dela. O site junta
-      // `site_settings` chave por chave com o que já tem, então mandar só
-      // estas não mexe em nenhuma outra configuração da loja. `null` apaga
-      // a escolha lá também (voltar ao genérico).
+      // `site_settings` vai inteiro (o layout dos cards depende disso; o
+      // rascunho é retirado no envio). A forma de pedido vai com os códigos
+      // de categoria e produto traduzidos para os do site, e sempre presente:
+      // `null` apaga a escolha lá também (voltar ao genérico).
       const ss =
         row.site_settings && typeof row.site_settings === "object" ? row.site_settings : {};
-      // Os códigos de categoria e produto vão traduzidos para os do site.
       const forma = lerFormaDePedido(ss);
       d.site_settings = {
+        ...ss,
         [CHAVE_DA_FORMA]: forma && mapa ? formaParaOSite(forma, mapa) : (forma ?? null),
-        ...(typeof ss.menu_layout === "string" ? { menu_layout: ss.menu_layout } : {}),
       };
       return d;
     }
@@ -491,6 +500,29 @@ export async function processarFila(
       resultado.mapaDoSite = mapaDoSite;
       resultado.fichaNoSite =
         r.dados && typeof r.dados === "object" ? (r.dados as Record<string, unknown>) : null;
+      resultado.layoutNoSite = conferirLayoutNoSite(
+        lerLayoutDoCard(row.site_settings?.card_layout),
+        r.dados,
+      );
+      // Layout conferido no site: fecha a marca "pendente" que o painel (ou o
+      // definirLayout) deixou. Só se ninguém mexeu na loja nesse meio tempo.
+      const pub = row.site_settings?.card_layout_publicacao;
+      if (
+        pub?.estado === "pendente" &&
+        resultado.layoutNoSite.nivel === "completa" &&
+        resultado.layoutNoSite.divergencias.length === 0
+      ) {
+        await db
+          .from("pizzerias")
+          .update({
+            site_settings: {
+              ...row.site_settings,
+              card_layout_publicacao: { estado: "publicado", em: new Date().toISOString() },
+            },
+          })
+          .eq("id", lojaId)
+          .eq("updated_at", row.updated_at);
+      }
     }
     await marcar("done", null);
     resultado.processados += 1;

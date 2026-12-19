@@ -267,7 +267,9 @@ sincronização com o site. Permissão: **Editar perfil comercial**
 Com `dry_run: true` volta só o antes/depois. Repetir sem `dry_run`
 aplica. Com vídeo, a `imagem` é a que aparece enquanto o vídeo carrega
 (omitida = mantém a atual; `null` = tira). `{"tipo": "imagem", "imagem": {...}}`
-troca para foto; `{"tipo": "nenhum"}` remove a capa. 4. Resposta: `estado: "publicado"` só depois de conferir a capa na ficha que
+troca para foto; `{"tipo": "nenhum"}` remove a capa.
+
+4. Resposta: `estado: "publicado"` só depois de conferir a capa na ficha que
 o site devolve ao gravar (`publicacao.capa_no_site.nivel = "completa"`).
 Se o site estiver fora: `sincronizacao_pendente` → `POST /stores/{id}/publish`.
 
@@ -275,6 +277,53 @@ No site, o vídeo toca em repetição, sem som e dentro da página
 (`autoplay muted loop playsinline`), com a imagem da capa como pôster. Se a
 loja tiver **capas programadas por horário**, a resposta avisa: a capa
 definida aqui é a padrão, usada fora desses horários.
+
+### "Na Pituba, mostre 2 produtos por linha no celular, card amplo e foto quadrada"
+
+O layout dos cards é o mesmo do editor **Minha Loja → Comportamento →
+Layout do Cardápio**: fica em `site_settings.card_layout` da loja e vai ao
+site pela mesma sincronização da ficha. Permissão: **Editar perfil
+comercial** (`stores:write`); para aparecer no cardápio online, também
+**Publicar** (`menu:publish`). Contrato: versão **1.2.0** (só acréscimos).
+
+1. Ler: `GET /stores/{id}` → campo `layout` (`configurado`, `valores`,
+   `rascunho_no_painel`, `publicacao`, `versao`). Loja que nunca configurou
+   vem com `configurado: false` e os valores do padrão.
+2. Simular e aplicar: `PATCH /stores/{id}/layout` com `Idempotency-Key`:
+
+```json
+{
+  "layout": { "colunas_celular": 2, "densidade": "amplo", "formato_foto": "quadrada" },
+  "versao_esperada": "<layout.versao lida no passo 1>",
+  "dry_run": true
+}
+```
+
+| Campo | Valores |
+| --- | --- |
+| `colunas_celular` | 1, 2, 3, 4 |
+| `colunas_computador` | 2, 3, 4, 5, 6 (diminui sozinho em telas menores) |
+| `densidade` | `compacto`, `normal`, `amplo` (amplo: nome sempre inteiro) |
+| `formato_foto` | `quadrada` (1:1), `retrato` (4:5), `paisagem` (16:9) |
+| `linhas_nome` | 1, 2 (reticências só no fim, nunca palavra partida) |
+| `mostrar_descricao`, `destacar_preco`, `mostrar_indisponivel`, `imagem_categoria` | true / false |
+| `categorias` | `grade`, `lista` (faixa que desliza) |
+
+- Campos omitidos ficam como estão; `"layout": null` volta ao padrão.
+- Qualquer valor errado recusa o pedido inteiro (422, erro por campo, ex.:
+  `layout.colunas_celular`). Nada é gravado pela metade.
+- `dry_run` devolve `antes`, `depois` e `diferencas` sem gravar.
+- `versao_esperada` diferente da atual → 409, nada sobrescrito.
+- Um rascunho não publicado do lojista no editor é substituído (a resposta
+  da leitura avisa com `rascunho_no_painel: true` antes).
+- `estado: "publicado"` só depois de conferir o layout na ficha devolvida
+  pelo site (`publicacao.layout_no_site`). Site fora: `sincronizacao_pendente`
+  → `POST /stores/{id}/publish`.
+- `mostrar_indisponivel: true` faz aparecer, apagado e com o selo
+  "Indisponível", **todo** produto com a chave desligada — inclusive os que
+  o Muse arquivou (no site, pausado e arquivado são a mesma chave).
+
+---
 
 ### "Na Pituba, o cliente tem que montar a pizza por tamanho e sabores"
 
@@ -330,10 +379,10 @@ Os nichos: `pizzaria`, `acai`, `hamburgueria`, `japones`, `restaurante`,
    o site devolve (`publicacao.forma_no_site.nivel = "completa"`). Se o site
    estiver fora: `sincronizacao_pendente` → `POST /stores/{id}/publish`.
 
-> **Atenção:** quem desenha as etapas para o cliente final é o SiteCreatorFly.
-> Enquanto ele não tiver a parte dele (ver `docs/FORMA-DE-PEDIDO-POR-NICHO.md`),
-> a configuração fica gravada e publicada, mas o cardápio continua mostrando o
-> fluxo de hoje — nada quebra.
+> Contrato: versão **1.3.0** (só acréscimos). Os códigos de categoria e de
+> produto são sempre os do painel; o envio ao site os traduz para os códigos
+> de lá. Quem desenha as etapas para o cliente final é o SiteCreatorFly (ver
+> `docs/FORMA-DE-PEDIDO-POR-NICHO.md`).
 
 ---
 
@@ -374,6 +423,10 @@ Os nichos: `pizzaria`, `acai`, `hamburgueria`, `japones`, `restaurante`,
   ponta em ambiente isolado) e `unidades.test.ts`.
 - Capa do cardápio: `capa.ts` (regras de arquivo e conferência), `capa.server.ts`
   (armazém e download) e `capa.cenarios.test.ts`.
+- Layout do cardápio: `src/lib/site/layoutDoCard.ts` (valores, validação,
+  publicar e conferir — usado pelo painel e pela integração),
+  `src/components/store/CardLayoutEditor.tsx` (o editor) e
+  `layout.cenarios.test.ts`. No site: `conectfly/src/lib/site/layoutDoCard.ts`.
 - Forma de pedido por nicho: `formaDePedido.ts` (planejamento, impacto,
   conferência no site) e `formaDePedido.cenarios.test.ts`; as regras e o motor
   de montagem ficam em `src/lib/site/formaDePedido.ts`.
