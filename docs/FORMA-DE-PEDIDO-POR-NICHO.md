@@ -103,7 +103,7 @@ ficha da loja (o mesmo caminho do layout e da capa). Formato (versão 1):
 
 ### O pedido que chega
 
-Cada item montado leva a fotografia `items[].montagem` (`RegistroDaMontagem`):
+Cada item montado leva a fotografia `items[].montagem_nicho` (`RegistroDaMontagem`; o nome é próprio porque `items[].montagem` já é a receita da pizza que o site envia):
 nicho, produto, uma linha por escolha (com preço em centavos), preço base,
 unitário, quantidade, total, se o peso é aproximado e a `descricao` pronta
 para a cozinha. O painel:
@@ -115,7 +115,7 @@ para a cozinha. O painel:
 - mostra cada escolha em uma linha no **card do pedido**, no **detalhe**, na
   **comanda impressa** e na resposta de **status pelo WhatsApp**.
 
-Pedido sem `montagem` (todos os de hoje) aparece exatamente como antes.
+Pedido sem `montagem_nicho` (todos os de hoje) aparece exatamente como antes.
 
 ## 5. Integração Muse
 
@@ -126,36 +126,41 @@ Leitura em `consultarLoja` (`forma_de_pedido`), modelos em
 para **trocar o nicho**, o token da simulação. Detalhes em
 `docs/INTEGRACAO-MUSE.md`. OpenAPI 1.2.0 (só acréscimos).
 
-## 6. O que foi feito AQUI e o que falta no SiteCreatorFly
+## 6. O que está em cada sistema
 
-**Feito neste repositório (painel):**
+**Painel (este repositório):**
 
 - os 12 modelos, a configuração, o motor de montagem e preço, a descrição para
   a cozinha e a conferência do pedido (`src/lib/site/formaDePedido.ts`);
 - a tela de escolha com prévia real, simulação de pedido, revisão do
   mapeamento, confirmação explícita, ajustes e volta ao genérico;
-- a gravação e o envio ao site pela ficha da loja (painel e integração Muse);
+- a gravação e o envio ao site pela ficha da loja (painel e integração Muse),
+  **com os códigos traduzidos** (`src/lib/site/formaDePedidoNoSite.ts`): o
+  site conhece cada categoria e produto por outro código (o `external_id`
+  daqui). Categoria ainda não publicada no site fica de fora até ser
+  publicada e a forma ser salva de novo;
 - a leitura e exibição da montagem nos pedidos (painel, impressão, WhatsApp);
-- testes automáticos por nicho, de mapeamento, de pedido e da integração.
+- testes automáticos por nicho, de mapeamento, de pedido, da tradução e da
+  integração.
 
-**Falta no SiteCreatorFly (outro repositório):**
+**Site de pedidos (SiteCreatorFly, repositório `conectfly`):**
 
-1. Copiar `src/lib/site/formaDePedido.ts` (trocando só o caminho do import do
-   motor de pizza para `./pizza/motorDePreco`) e o teste.
-2. Aceitar a chave `order_flow` em `site_settings` (o `mergeJsonbSettings` já
-   guarda chaves desconhecidas; conferir que `null` apaga, como já faz para
-   `entry_mode`).
-3. No cardápio: ao tocar num produto, usar `nichoDaCategoria` para decidir o
-   fluxo; se não for `generico`, abrir o montador por etapas com
-   `fichaDoItem` + `montarItem` (uma decisão por vez, resumo e preço a cada
-   toque, o que falta destacado sem apagar o resto).
-4. No servidor do site, refazer `montarItem` com o cardápio oficial antes de
-   aceitar o pedido, e enviar ao painel `items[].montagem =
-registrarMontagem(...)` com `unit_price`/`quantity` iguais aos da montagem.
-5. Farmácia: o envio da foto da receita (o painel aceita até 3 endereços
-   `https`, opcionais).
+1. Cópia do motor em `src/lib/site/formaDePedido.ts` (só o import do motor de
+   pizza muda) e o mesmo teste.
+2. A porta de sincronização (`routes/api/menu-sync.$.ts`) confere a
+   `order_flow` recebida: escrita errada é descartada, `null` apaga.
+3. No cardápio (`components/site/nicho/`): produto de categoria mapeada para
+   um nicho ganha o botão **"Montar"**, que abre o passo a passo nas cores da
+   loja. Vale nos cartões padrão, na busca, nos destaques e no modelo Bar
+   Prime. Categorias de pizza (`is_pizza`) continuam no montador da Pizza
+   Premium; pizzaria fora delas, bebidas e combos seguem como hoje.
+4. No envio (`routes/api/public/submit-order.ts`), o servidor refaz a conta
+   com o cardápio oficial (`lib/site/nicho/`): preço mudou → volta ao
+   carrinho com o valor novo; escolha que não existe mais → pede para montar
+   de novo; tudo certo → envia ao painel `items[].montagem_nicho`.
 
-**Enquanto o site não fizer a parte dele:** a escolha fica gravada e
-publicada, mas o cardápio continua mostrando o fluxo de hoje e os pedidos
-chegam como hoje. **Nenhuma loja quebra.** A prévia do painel já mostra
-exatamente como vai ficar.
+**Ainda não feito:** envio da foto da receita na farmácia (hoje a etapa
+aceita só um endereço de arquivo, opcional).
+
+**Loja que não escolher nada:** o cardápio e os pedidos seguem exatamente
+como hoje, nos dois sistemas.

@@ -2120,7 +2120,7 @@ export function descreverMontagem(
 export const VERSAO_DO_REGISTRO_DA_MONTAGEM = 1;
 
 /**
- * A FOTOGRAFIA do item montado, gravada no pedido (`items[].montagem`):
+ * A FOTOGRAFIA do item montado, gravada no pedido (`items[].montagem_nicho`):
  * nomes, escolhas e preços como estavam na hora da compra. Se o cardápio
  * mudar amanhã, o pedido de hoje continua dizendo o que foi vendido.
  */

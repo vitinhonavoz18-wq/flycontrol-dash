@@ -23,7 +23,12 @@ import { chaveDoNome } from "./cardapioMuse";
 import { reaisParaCentavos } from "./dinheiro";
 import { ou, type Db } from "./db";
 import { conferirCapaNoSite, type ConferenciaDaCapa } from "./capa";
-import { CHAVE_DA_FORMA } from "@/lib/site/formaDePedido";
+import { CHAVE_DA_FORMA, lerFormaDePedido } from "@/lib/site/formaDePedido";
+import {
+  carregarMapaDeIdsDoSite,
+  formaParaOSite,
+  type MapaDeIdsDoSite,
+} from "@/lib/site/formaDePedidoNoSite";
 
 export type EntradaDaFila = {
   entity: "category" | "product" | "extra" | "pizza_size" | "restaurant" | "combo";
@@ -48,6 +53,8 @@ export type ResultadoDaFila = {
    * configurações, como a forma de pedido, sem outra viagem.
    */
   fichaNoSite?: Record<string, unknown> | null;
+  /** Códigos do painel → do site, usados ao enviar a forma de pedido. */
+  mapaDoSite?: MapaDeIdsDoSite;
 };
 
 const ORDEM: Record<string, number> = {
@@ -167,7 +174,12 @@ function tipoNoSite(entity: string, row: any): string {
   return row.product_type === "beverage" ? "beverage" : "standard";
 }
 
-function dadosParaOSite(entity: string, row: any, categoria: any | null): Record<string, unknown> {
+function dadosParaOSite(
+  entity: string,
+  row: any,
+  categoria: any | null,
+  mapa?: MapaDeIdsDoSite,
+): Record<string, unknown> {
   switch (entity) {
     case "category":
       return {
@@ -205,8 +217,10 @@ function dadosParaOSite(entity: string, row: any, categoria: any | null): Record
       // a escolha lá também (voltar ao genérico).
       const ss =
         row.site_settings && typeof row.site_settings === "object" ? row.site_settings : {};
+      // Os códigos de categoria e produto vão traduzidos para os do site.
+      const forma = lerFormaDePedido(ss);
       d.site_settings = {
-        [CHAVE_DA_FORMA]: ss[CHAVE_DA_FORMA] ?? null,
+        [CHAVE_DA_FORMA]: forma && mapa ? formaParaOSite(forma, mapa) : (forma ?? null),
         ...(typeof ss.menu_layout === "string" ? { menu_layout: ss.menu_layout } : {}),
       };
       return d;
@@ -281,6 +295,7 @@ export async function processarFila(
 ): Promise<ResultadoDaFila> {
   const agora = opcoes.agora ?? (() => Date.now());
   const fim = agora() + (opcoes.prazoMs ?? 20_000);
+  let mapaDoSite: MapaDeIdsDoSite | undefined;
   const resultado: ResultadoDaFila = {
     estadoDoSite: "ok",
     processados: 0,
@@ -419,7 +434,14 @@ export async function processarFila(
       data:
         acao === "status"
           ? { value: passo.entity === "product" ? visivel(row) : row.active !== false }
-          : dadosParaOSite(passo.entity, row, categoria),
+          : dadosParaOSite(
+              passo.entity,
+              row,
+              categoria,
+              passo.entity === "restaurant"
+                ? (mapaDoSite ??= await carregarMapaDeIdsDoSite(db, lojaId, normalizeExternalId))
+                : undefined,
+            ),
       pizzeriaSlug: loja.slug,
       pizzeriaApiKey: loja.api_key,
       syncEndpoint: loja.sync_endpoint,
@@ -466,6 +488,7 @@ export async function processarFila(
     }
     if (passo.entity === "restaurant") {
       resultado.capaNoSite = conferirCapaNoSite(row, r.dados as Record<string, any> | undefined);
+      resultado.mapaDoSite = mapaDoSite;
       resultado.fichaNoSite =
         r.dados && typeof r.dados === "object" ? (r.dados as Record<string, unknown>) : null;
     }

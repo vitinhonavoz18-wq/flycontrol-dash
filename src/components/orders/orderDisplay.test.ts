@@ -231,7 +231,7 @@ describe("resumo dos itens para o card do Kanban", () => {
       descricao: "AÇAÍ",
     };
     const [r] = itemsResumo([
-      { name: "Açaí", qty: 1, notes: "Adicionais (+R$5,00): Nutella", montagem },
+      { name: "Açaí", qty: 1, notes: "Adicionais (+R$5,00): Nutella", montagem_nicho: montagem },
     ]);
     expect(r.detalhes).toEqual([
       "Tamanho do copo: 500 ml",

@@ -76,6 +76,21 @@ describe("FlyDelivery confere a fotografia da pizza ao receber o pedido", () => 
     });
   });
 
+  it("pizza do site com a receita em `montagem` continua aceita (não é montagem de nicho)", () => {
+    // O site manda a receita da pizza em `items[].montagem` desde a Pizza
+    // Premium. A montagem por nicho usa outro campo, `montagem_nicho`: sem
+    // isso, toda pizza do configurador seria recusada como "montagem inválida".
+    const p = {
+      ...itemOficial(),
+      montagem: { tamanho: "grande", sabores: [{ id: "a" }, { id: "b" }] },
+      pizza_category_id: "cat-pizza",
+    };
+    expect(conferirItensRecebidos({ itens: [p, bebida], subtotalEnviado: 162 })).toEqual({
+      ok: true,
+      pizzas: 1,
+    });
+  });
+
   it("15. preço do item adulterado é recusado mesmo com a fotografia certa", () => {
     const p = { ...itemOficial(), unit_price: 10, total_price: 20 };
     const r = conferirItensRecebidos({ itens: [p], subtotalEnviado: 20 });
@@ -150,7 +165,13 @@ describe("montagens por nicho (açaí, hambúrguer, bolo...)", () => {
     });
     expect(r.ok).toBe(true);
     const montagem = registrarMontagem(ficha, r);
-    const item = { name: "Açaí", unit_price: 17, quantity: 2, total_price: 34, montagem };
+    const item = {
+      name: "Açaí",
+      unit_price: 17,
+      quantity: 2,
+      total_price: 34,
+      montagem_nicho: montagem,
+    };
     expect(conferirItensRecebidos({ itens: [item], subtotalEnviado: 34 })).toEqual({
       ok: true,
       pizzas: 1,

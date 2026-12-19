@@ -963,7 +963,7 @@ export const Route = createFileRoute("/api/orders")({
                 // a descrição da montagem inteira, do mesmo jeito.
                 observations:
                   it.pizza?.descricao ||
-                  it.montagem?.descricao ||
+                  it.montagem_nicho?.descricao ||
                   it.notes ||
                   it.observacao ||
                   it.item_notes ||

@@ -24,7 +24,7 @@
  * MONTAGENS POR NICHO
  *
  * Itens montados no fluxo de um nicho (açaí, hambúrguer, marmita, bolo...)
- * chegam com a fotografia `item.montagem` (ver `lib/site/formaDePedido.ts`)
+ * chegam com a fotografia `item.montagem_nicho` (ver `lib/site/formaDePedido.ts`)
  * e passam pela MESMA conferência: as escolhas somam o preço unitário, o
  * unitário vezes a quantidade dá o total e o preço do item bate.
  */
@@ -50,8 +50,8 @@ function temRegistro(item: unknown): item is { pizza: RegistroDaPizza } & Record
 
 function temMontagem(
   item: unknown,
-): item is { montagem: RegistroDaMontagem } & Record<string, unknown> {
-  return !!item && typeof item === "object" && !!(item as { montagem?: unknown }).montagem;
+): item is { montagem_nicho: RegistroDaMontagem } & Record<string, unknown> {
+  return !!item && typeof item === "object" && !!(item as { montagem_nicho?: unknown }).montagem_nicho;
 }
 
 export function conferirItensRecebidos(args: {
@@ -64,7 +64,7 @@ export function conferirItensRecebidos(args: {
   args.itens.forEach((item, indice) => {
     if (temMontagem(item)) {
       if (!temRegistro(item)) pizzas += 1;
-      const m = item.montagem;
+      const m = item.montagem_nicho;
       const erros = conferirRegistroDaMontagem(m);
       if (erros.length === 0) {
         if (reaisParaCentavos(item.unit_price) !== m.preco_unitario_centavos)

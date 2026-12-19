@@ -8,6 +8,7 @@
  * o estado, como planeja uma troca (com o impacto, antes de gravar) e como
  * confere o que o site devolveu.
  */
+import { formaParaOSite, type MapaDeIdsDoSite } from "@/lib/site/formaDePedidoNoSite";
 import {
   CHAVE_DA_FORMA,
   conferirFormaDePedido,
@@ -298,6 +299,7 @@ export type ConferenciaDaForma = {
 export function conferirFormaNoSite(
   painel: Record<string, any>,
   site: Record<string, any> | null | undefined,
+  mapa?: MapaDeIdsDoSite,
 ): ConferenciaDaForma {
   const ss = site?.site_settings;
   if (!site || !ss || typeof ss !== "object")
@@ -306,7 +308,9 @@ export function conferirFormaNoSite(
       divergencias: [],
       observacao: "O site não devolveu as configurações da loja para conferir a forma de pedido.",
     };
-  const esperado = lerFormaDePedido(painel.site_settings);
+  // O site guarda a forma com os códigos DELE; compara com a versão traduzida.
+  const doPainel = lerFormaDePedido(painel.site_settings);
+  const esperado = doPainel && mapa ? formaParaOSite(doPainel, mapa) : doPainel;
   const noSite = lerFormaDePedido(ss);
   const divergencias: string[] = [];
   if ((esperado?.nicho ?? null) !== (noSite?.nicho ?? null))

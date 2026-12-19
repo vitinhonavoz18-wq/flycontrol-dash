@@ -46,8 +46,21 @@ function cardapio(lojaId: string, prefixo: string) {
   const id = (s: string) => `${prefixo}-${s}`;
   return {
     menu_categories: [
-      { id: id("pizzas"), pizzeria_id: lojaId, name: "Pizzas Salgadas", active: true },
-      { id: id("acai"), pizzeria_id: lojaId, name: "Açaí no copo", active: true },
+      // No site as categorias têm outro código (anotado em `external_id`).
+      {
+        id: id("pizzas"),
+        pizzeria_id: lojaId,
+        name: "Pizzas Salgadas",
+        active: true,
+        external_id: `site-${id("pizzas")}`,
+      },
+      {
+        id: id("acai"),
+        pizzeria_id: lojaId,
+        name: "Açaí no copo",
+        active: true,
+        external_id: `site-${id("acai")}`,
+      },
       { id: id("bebidas"), pizzeria_id: lojaId, name: "Bebidas", active: true },
     ],
     menu_products: [
@@ -268,6 +281,11 @@ describe("trocar o nicho: simular, confirmar, aplicar", () => {
     expect(db.tables.menu_products.filter((p) => p.pizzeria_id === PITUBA)).toHaveLength(4);
     // Site recebeu a mesma forma pela ficha da loja.
     expect(sitePituba().site_settings.order_flow.nicho).toBe("pizzaria");
+    // ...com os códigos de categoria DO SITE, não os do painel.
+    expect(sitePituba().site_settings.order_flow.categorias).toEqual({
+      "site-pit-pizzas": "pizzaria",
+      "site-pit-acai": "acai",
+    });
     // A outra loja não mudou.
     expect(
       db.tables.pizzerias.find((p) => p.id === BARRA)!.site_settings.order_flow,

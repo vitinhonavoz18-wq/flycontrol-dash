@@ -32,7 +32,12 @@ import {
 import { FlyStatusSettings } from "@/components/flystatus/FlyStatusSettings";
 import { PizzeriaPromotion } from "@/components/pizzerias/PizzeriaPromotion";
 import { PizzeriaSelector } from "@/components/pizzerias/PizzeriaSelector";
-import { syncToExternal } from "@/utils/menuSync";
+import { normalizeExternalId, syncToExternal } from "@/utils/menuSync";
+import {
+  carregarMapaDeIdsDoSite,
+  siteSettingsParaOSite,
+} from "@/lib/site/formaDePedidoNoSite";
+import { CHAVE_DA_FORMA } from "@/lib/site/formaDePedido";
 import { CheckoutLayoutPicker } from "@/components/store/CheckoutLayoutPicker";
 import { DeliveryZonesManager } from "@/components/store/DeliveryZonesManager";
 import { AppearanceEditor } from "@/components/store/AppearanceEditor";
@@ -260,6 +265,15 @@ function StoreEditor({
         );
         setSaving(false);
         return false;
+      }
+
+      // A forma de pedido fala de categorias pelos códigos do PAINEL; o site
+      // conhece as mesmas categorias por outros códigos. Traduz antes de
+      // enviar (ver `formaDePedidoNoSite.ts`).
+      const ss = paraSincronizar.site_settings as Record<string, unknown> | undefined;
+      if (ss && typeof ss === "object" && CHAVE_DA_FORMA in ss) {
+        const mapa = await carregarMapaDeIdsDoSite(supabase, pizzeria.id, normalizeExternalId);
+        paraSincronizar.site_settings = siteSettingsParaOSite(ss, mapa);
       }
 
       const syncResult = await syncToExternal({

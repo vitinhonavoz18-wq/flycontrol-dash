@@ -35,7 +35,8 @@ export type OrderItem = {
    * Fotografia do item montado no fluxo do nicho da loja (açaí, hambúrguer,
    * marmita, bolo...): cada escolha com o preço. Ver `lib/site/formaDePedido.ts`.
    */
-  montagem?: RegistroDaMontagem;
+  /** Item montado pela forma de pedido do nicho. Nome próprio porque `montagem` já é a receita da pizza que o site envia. */
+  montagem_nicho?: RegistroDaMontagem;
 };
 
 export type Order = {

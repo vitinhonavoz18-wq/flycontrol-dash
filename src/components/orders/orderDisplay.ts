@@ -76,7 +76,7 @@ export function notaDoItemSemAdicionais(item: OrderItem | null | undefined): str
  * fotografia, devolve lista vazia — e a tela mostra como sempre mostrou.
  */
 export function detalhesDaMontagem(item: OrderItem | null | undefined): string[] {
-  const m = item?.montagem;
+  const m = item?.montagem_nicho;
   if (m && Array.isArray(m.linhas)) {
     const linhas = m.linhas
       .filter((l) => l && typeof l.titulo === "string" && typeof l.texto === "string")

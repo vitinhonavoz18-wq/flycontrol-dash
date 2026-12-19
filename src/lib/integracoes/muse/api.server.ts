@@ -953,7 +953,7 @@ const ROTAS: Rota[] = [
       const fila = publicar ? await processarFila(ctx.deps.db, loja.id) : null;
       const noSite =
         fila && fila.fichaNoSite !== undefined
-          ? conferirFormaNoSite(gravada, fila.fichaNoSite)
+          ? conferirFormaNoSite(gravada, fila.fichaNoSite, fila.mapaDoSite)
           : null;
       let estado: string;
       if (!publicar) estado = "salvo_no_painel";
