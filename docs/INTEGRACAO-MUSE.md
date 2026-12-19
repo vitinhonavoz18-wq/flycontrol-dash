@@ -229,6 +229,25 @@ Só a Grande muda; Média, outras pizzas e outras unidades ficam intactas.
   Substituição arquiva (não apaga) o que não veio, apenas nos tipos enviados.
 - Chave suspensa `403`, revogada/vencida `401`, excesso `429`.
 
+### Imagens e itens que não vão para o site
+
+- `imagem_url` muda por `acao: "alterar"` em **categoria, produto, bebida,
+  combo e adicional** (borda não tem foto). Adicional também aceita
+  `imagem_url` em `acao: "criar"`. O `dry_run` mostra o antes/depois igual aos
+  outros campos.
+- Itens arquivados que nunca chegaram ao site, ou produtos sem categoria,
+  **não travam mais a publicação**: saem da fila com o motivo e aparecem em
+  `publicacao.ignorados`. O resto (categorias, imagens, layout, capa) é
+  publicado normalmente. Quando o produto ganhar uma categoria, ele volta para
+  a fila sozinho na próxima alteração.
+- Se a leitura do site não informa a imagem de categorias/adicionais, a
+  conferência vem como `parcial`, com a observação dizendo isso.
+
+> **Atenção (SiteCreatorFly):** o card agregador "Bebidas" do cardápio online
+> é montado pelo site e hoje sempre mostra o emoji 🍺, mesmo com a categoria
+> "Bebidas" com imagem publicada. A imagem chega ao site; a correção do card é
+> no repositório `conectfly` (ver PR da issue 67).
+
 ### "Coloque este vídeo na capa do cardápio da unidade Pituba"
 
 A capa (o "hero", atrás do nome da loja) é a mesma da aba **Minha Loja →
@@ -270,8 +289,8 @@ aplica. Com vídeo, a `imagem` é a que aparece enquanto o vídeo carrega
 troca para foto; `{"tipo": "nenhum"}` remove a capa.
 
 4. Resposta: `estado: "publicado"` só depois de conferir a capa na ficha que
-o site devolve ao gravar (`publicacao.capa_no_site.nivel = "completa"`).
-Se o site estiver fora: `sincronizacao_pendente` → `POST /stores/{id}/publish`.
+   o site devolve ao gravar (`publicacao.capa_no_site.nivel = "completa"`).
+   Se o site estiver fora: `sincronizacao_pendente` → `POST /stores/{id}/publish`.
 
 No site, o vídeo toca em repetição, sem som e dentro da página
 (`autoplay muted loop playsinline`), com a imagem da capa como pôster. Se a
@@ -299,15 +318,15 @@ comercial** (`stores:write`); para aparecer no cardápio online, também
 }
 ```
 
-| Campo | Valores |
-| --- | --- |
-| `colunas_celular` | 1, 2, 3, 4 |
-| `colunas_computador` | 2, 3, 4, 5, 6 (diminui sozinho em telas menores) |
-| `densidade` | `compacto`, `normal`, `amplo` (amplo: nome sempre inteiro) |
-| `formato_foto` | `quadrada` (1:1), `retrato` (4:5), `paisagem` (16:9) |
-| `linhas_nome` | 1, 2 (reticências só no fim, nunca palavra partida) |
-| `mostrar_descricao`, `destacar_preco`, `mostrar_indisponivel`, `imagem_categoria` | true / false |
-| `categorias` | `grade`, `lista` (faixa que desliza) |
+| Campo                                                                             | Valores                                                    |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `colunas_celular`                                                                 | 1, 2, 3, 4                                                 |
+| `colunas_computador`                                                              | 2, 3, 4, 5, 6 (diminui sozinho em telas menores)           |
+| `densidade`                                                                       | `compacto`, `normal`, `amplo` (amplo: nome sempre inteiro) |
+| `formato_foto`                                                                    | `quadrada` (1:1), `retrato` (4:5), `paisagem` (16:9)       |
+| `linhas_nome`                                                                     | 1, 2 (reticências só no fim, nunca palavra partida)        |
+| `mostrar_descricao`, `destacar_preco`, `mostrar_indisponivel`, `imagem_categoria` | true / false                                               |
+| `categorias`                                                                      | `grade`, `lista` (faixa que desliza)                       |
 
 - Campos omitidos ficam como estão; `"layout": null` volta ao padrão.
 - Qualquer valor errado recusa o pedido inteiro (422, erro por campo, ex.:
@@ -393,6 +412,9 @@ Os nichos: `pizzaria`, `acai`, `hamburgueria`, `japones`, `restaurante`,
    mão: colar `docs/APLICAR-NO-SUPABASE-integracao-muse.sql` no SQL Editor do
    Supabase. Ela só cria tabelas novas `integration_*` e recria gatilhos de
    "última alteração" que já existiam; pode rodar duas vezes.
+   A migração `20261222120000_adicional_com_imagem.sql` (issue 67) só
+   acrescenta a coluna opcional `menu_extras.image_url`; sem ela, pedir
+   imagem de adicional falha na gravação, e o resto segue funcionando.
 2. **Painel:** merge do PR na `main` → o fluxo "Deploy to Cloudflare Workers"
    publica. Nenhuma variável nova é obrigatória. `FLYCONTROL_PUBLIC_URL`
    (nome antigo, mantido) define o endereço dos links de prévia/convite; sem

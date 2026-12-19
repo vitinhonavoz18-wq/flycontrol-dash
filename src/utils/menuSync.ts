@@ -484,6 +484,10 @@ function prepareDataForExternal(type: MenuType, data: any) {
       // Pizzaria Premium — mesmo cuidado dos produtos: só quando informados.
       pizza_size_prices_cents: data.pizza_size_prices_cents ?? undefined,
       max_quantity: data.max_quantity ?? undefined,
+      // Foto do complemento (issue 67). Só viaja quando quem chama informou:
+      // `undefined` some do pacote e o site mantém a foto que já tinha;
+      // `null` (foto removida de propósito) viaja e apaga lá também.
+      image_url: data.image_url === undefined ? undefined : paraEnderecoComCache(data.image_url),
     };
   }
 

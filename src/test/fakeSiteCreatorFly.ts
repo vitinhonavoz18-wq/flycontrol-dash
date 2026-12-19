@@ -21,6 +21,11 @@ export type SiteFalso = {
   fora: number;
   /** A próxima escrita é gravada, mas a resposta "se perde" (erro de rede). */
   perderProximaResposta: boolean;
+  /**
+   * A leitura (GET) traz `image_url` de categorias e adicionais, como a porta
+   * pública do site faz. Desligado = como a /api/menu-sync de hoje, que não traz.
+   */
+  leituraComImagem: boolean;
   chamadas: { metodo: string; caminho: string }[];
   fetch: typeof fetch;
   loja: (apiKey: string) => Loja;
@@ -34,6 +39,7 @@ export function criarSiteFalso(): SiteFalso {
     lojas,
     fora: 0,
     perderProximaResposta: false,
+    leituraComImagem: false,
     chamadas: [],
     loja: (k) => lojas.get(k)!,
     fetch: (async (input: any, init?: any) => {
@@ -66,11 +72,17 @@ export function criarSiteFalso(): SiteFalso {
         const cat = (cid: string) => loja.categories.find((c) => c.id === cid);
         const ehExtra = (i: Item, nome: string) =>
           (cat(i.category_id)?.name ?? "").toLowerCase().includes(nome);
+        const img = (x: Item) => (site.leituraComImagem ? { image_url: x.image_url ?? "" } : {});
         return json(200, {
           success: true,
-          categories: loja.categories.map((c) => ({ id: c.id, name: c.name, active: c.is_active })),
+          categories: loja.categories.map((c) => ({
+            id: c.id,
+            name: c.name,
+            active: c.is_active,
+            ...img(c),
+          })),
           products: loja.items
-            .filter((i) => !ehExtra(i, "borda") && !ehExtra(i, "adicional"))
+            .filter((i) => !ehExtra(i, "borda") && !ehExtra(i, "adiciona"))
             .map((i) => ({
               id: i.id,
               category_id: i.category_id,
@@ -88,8 +100,14 @@ export function criarSiteFalso(): SiteFalso {
             .filter((i) => ehExtra(i, "borda"))
             .map((i) => ({ id: i.id, name: i.name, price: i.price, active: i.is_active })),
           additionals: loja.items
-            .filter((i) => ehExtra(i, "adicional"))
-            .map((i) => ({ id: i.id, name: i.name, price: i.price, active: i.is_active })),
+            .filter((i) => ehExtra(i, "adiciona"))
+            .map((i) => ({
+              id: i.id,
+              name: i.name,
+              price: i.price,
+              active: i.is_active,
+              ...img(i),
+            })),
           combos: [],
         });
       }

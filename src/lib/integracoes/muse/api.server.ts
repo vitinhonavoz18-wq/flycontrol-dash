@@ -270,6 +270,9 @@ function relatorioDaFila(fila: ResultadoDaFila | null, verif: any) {
     enviados: fila.processados,
     pendentes: fila.pendentes,
     falhas: fila.falhas,
+    // Itens que saíram da fila sem ir ao site (arquivado nunca publicado,
+    // produto sem categoria), cada um com o motivo. Não travam a publicação.
+    ...(fila.ignorados.length ? { ignorados: fila.ignorados } : {}),
     verificacao: verif ?? { nivel: "nada_a_verificar", divergencias: [], observacoes: [] },
     ...(fila.capaNoSite ? { capa_no_site: fila.capaNoSite } : {}),
     ...(fila.layoutNoSite ? { layout_no_site: fila.layoutNoSite } : {}),

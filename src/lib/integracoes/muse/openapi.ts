@@ -56,7 +56,7 @@ export function OPENAPI_MUSE(baseUrl: string) {
     openapi: "3.1.0",
     info: {
       title: "FlyDelivery — Integração Muse",
-      version: "1.3.0",
+      version: "1.4.0",
       description:
         "API para o agente Muse consultar lojas, preparar demonstrações, convidar lojistas e manter cardápios.\n\n" +
         "- Autenticação: `Authorization: Bearer <FLYDELIVERY_API_KEY>` (nunca na URL).\n" +
@@ -65,7 +65,9 @@ export function OPENAPI_MUSE(baseUrl: string) {
         "- Estados: `simulacao`, `rascunho`, `aguardando_ativacao`, `salvo_no_painel`, `sincronizacao_pendente`, `enviado_sem_conferencia`, `publicado`, `sem_alteracoes`, `rejeitado`.\n" +
         "- Capa do cardápio (vídeo ou imagem): leia em `capa` (consultarLoja/buscarLojas); envie o arquivo com enviarMidiaDaCapa (ou passe uma URL pública) e aplique com definirHero.\n" +
         "- Layout dos cards do cardápio (produtos por linha, tamanho do card, formato da foto...): leia em `layout` (consultarLoja/buscarLojas) e mude com definirLayout.\n" +
-        "- Forma de pedido por nicho (pizzaria, açaí, hamburgueria, japonês, restaurante, pastelaria, doceria, bebidas, mercado, farmácia, cafeteria, genérico): leia em `forma_de_pedido` (consultarLoja), veja os modelos em listarFormasDePedido e troque com definirFormaDePedido (dry_run com o impacto; trocar o nicho exige o token da simulação).",
+        "- Forma de pedido por nicho (pizzaria, açaí, hamburgueria, japonês, restaurante, pastelaria, doceria, bebidas, mercado, farmácia, cafeteria, genérico): leia em `forma_de_pedido` (consultarLoja), veja os modelos em listarFormasDePedido e troque com definirFormaDePedido (dry_run com o impacto; trocar o nicho exige o token da simulação).\n" +
+        "- Imagem: `imagem_url` pode ser alterada em categoria, produto, bebida, combo e adicional (acao=alterar). Borda não tem imagem.\n" +
+        "- Publicação: `publicacao.ignorados` lista itens que saíram da fila SEM ir ao site, com o motivo (ex.: arquivado que nunca foi publicado, produto sem categoria). Eles não travam o resto: categorias, imagens, layout e capa seguem para o site. `publicacao.verificacao.nivel = parcial` quando a leitura do site não traz algum campo (ex.: imagem de categoria) — a observação diz qual.",
     },
     servers: [{ url: servidor }],
     security: [{ bearer: [] }],
@@ -203,7 +205,8 @@ export function OPENAPI_MUSE(baseUrl: string) {
             preco_texto: { type: "string" },
             campos: {
               type: "object",
-              description: "Para acao=alterar: nome, descricao, imagem_url, ingredientes, ordem.",
+              description:
+                "Para acao=alterar: nome, descricao, imagem_url, ingredientes, ordem. imagem_url vale para categoria, produto, bebida, combo e adicional (adicional aceita imagem_url; borda não). Em adicional, imagem_url também é aceito em acao=criar.",
             },
             versao_esperada: {
               type: "string",
