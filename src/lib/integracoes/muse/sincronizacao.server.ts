@@ -22,6 +22,7 @@ import { deriveRestBase, normalizeExternalId, syncToExternal } from "@/utils/men
 import { chaveDoNome } from "./cardapioMuse";
 import { reaisParaCentavos } from "./dinheiro";
 import { ou, type Db } from "./db";
+import { conferirCapaNoSite, type ConferenciaDaCapa } from "./capa";
 
 export type EntradaDaFila = {
   entity: "category" | "product" | "extra" | "pizza_size" | "restaurant" | "combo";
@@ -38,6 +39,8 @@ export type ResultadoDaFila = {
   falhas: { entidade: string; id: string; nome: string | null; erro: string }[];
   /** Itens que chegaram ao site nesta rodada (para a verificação). */
   publicados: { entity: string; id: string }[];
+  /** Capa conferida na ficha que o site devolveu ao gravar a loja. */
+  capaNoSite?: ConferenciaDaCapa;
 };
 
 const ORDEM: Record<string, number> = {
@@ -62,6 +65,9 @@ const CAMPOS_DO_SITE_DA_LOJA = [
   "description",
   "opening_hours",
   "hero_image_url",
+  // Capa em vídeo: os mesmos campos que a aba Capa do painel envia.
+  "hero_media_type",
+  "hero_video_url",
   "business_type",
   "city",
   "address",
@@ -440,6 +446,9 @@ export async function processarFila(
         continue;
       }
       await db.from(TABELA[passo.entity]).update(campos).eq("id", row.id).eq("pizzeria_id", lojaId);
+    }
+    if (passo.entity === "restaurant") {
+      resultado.capaNoSite = conferirCapaNoSite(row, r.dados as Record<string, any> | undefined);
     }
     await marcar("done", null);
     resultado.processados += 1;

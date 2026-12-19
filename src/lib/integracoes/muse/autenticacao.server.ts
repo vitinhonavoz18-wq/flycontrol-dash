@@ -124,7 +124,7 @@ export type LojaAutorizada = Record<string, any> & {
 };
 
 const COLUNAS_DA_LOJA =
-  "id, name, slug, status, owner_id, public_url, sync_endpoint, api_key, provision_status, subscription_status, phone, address, city, neighborhood, description, logo_url, hero_image_url, primary_color, secondary_color, opening_hours, delivery_enabled, pickup_enabled, min_order_value, average_delivery_time, instagram_url, business_type, updated_at, site_settings";
+  "id, name, slug, status, owner_id, public_url, sync_endpoint, api_key, provision_status, subscription_status, phone, address, city, neighborhood, description, logo_url, hero_image_url, hero_media_type, hero_video_url, primary_color, secondary_color, opening_hours, delivery_enabled, pickup_enabled, min_order_value, average_delivery_time, instagram_url, business_type, updated_at, site_settings";
 
 /**
  * A loja existe E esta chave pode mexer nela? Senão, `null` — e a API

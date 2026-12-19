@@ -53,13 +53,14 @@ export function OPENAPI_MUSE(baseUrl: string) {
     openapi: "3.1.0",
     info: {
       title: "FlyDelivery — Integração Muse",
-      version: "1.0.0",
+      version: "1.1.0",
       description:
         "API para o agente Muse consultar lojas, preparar demonstrações, convidar lojistas e manter cardápios.\n\n" +
         "- Autenticação: `Authorization: Bearer <FLYDELIVERY_API_KEY>` (nunca na URL).\n" +
         "- Escritas (POST/PATCH) exigem `Idempotency-Key` único por pedido; repetir com o mesmo valor e o mesmo corpo devolve o resultado anterior (cabeçalho `Idempotent-Replayed: true`). Links com token (prévia, convite) só vêm na primeira resposta.\n" +
         '- Dinheiro: todo campo `*_centavos` é inteiro em centavos de real (4990 = R$ 49,90). `preco_texto` aceita o que foi lido no cardápio ("R$ 49,90").\n' +
-        "- Estados: `simulacao`, `rascunho`, `aguardando_ativacao`, `salvo_no_painel`, `sincronizacao_pendente`, `publicado`, `sem_alteracoes`, `rejeitado`.",
+        "- Estados: `simulacao`, `rascunho`, `aguardando_ativacao`, `salvo_no_painel`, `sincronizacao_pendente`, `enviado_sem_conferencia`, `publicado`, `sem_alteracoes`, `rejeitado`.\n" +
+        "- Capa do cardápio (vídeo ou imagem): leia em `capa` (consultarLoja/buscarLojas); envie o arquivo com enviarMidiaDaCapa (ou passe uma URL pública) e aplique com definirHero.",
     },
     servers: [{ url: servidor }],
     security: [{ bearer: [] }],
@@ -212,6 +213,50 @@ export function OPENAPI_MUSE(baseUrl: string) {
             item: { $ref: "#/components/schemas/Item" },
           },
         },
+        Capa: {
+          type: "object",
+          description:
+            "Capa do cardápio (hero): o mesmo da aba Capa do painel. Leitura em consultarLoja/buscarLojas (campo `capa`).",
+          properties: {
+            tipo: { enum: ["video", "imagem", "nenhum"] },
+            video_url: {
+              type: ["string", "null"],
+              description: "Endereço público do vídeo (o mesmo que o cliente recebe).",
+            },
+            imagem_url: {
+              type: ["string", "null"],
+              description:
+                "Imagem da capa. Com vídeo, é a imagem mostrada enquanto o vídeo carrega.",
+            },
+            observacao_imagem: { type: ["string", "null"] },
+            programacao_ativa: {
+              type: "boolean",
+              description:
+                "A loja programou capas por horário; esta é a capa PADRÃO (fora desses horários).",
+            },
+            versao: {
+              type: ["string", "null"],
+              description: "Use em versao_esperada de definirHero.",
+            },
+          },
+        },
+        MidiaDaCapa: {
+          type: "object",
+          description: "Exatamente um dos dois.",
+          properties: {
+            midia_id: {
+              type: "string",
+              description: "Devolvido por enviarMidiaDaCapa (vale só para a mesma loja).",
+              example: "muse-3f2a9c0e1b7d4a6f8e2c1d0b9a8f7e6d.mp4",
+            },
+            url: {
+              type: "string",
+              format: "uri",
+              description:
+                "Endereço https público do arquivo. O FlyDelivery baixa, confere e guarda no armazém do painel.",
+            },
+          },
+        },
         DadosDaLoja: {
           type: "object",
           properties: {
@@ -222,7 +267,11 @@ export function OPENAPI_MUSE(baseUrl: string) {
             cidade: { type: "string" },
             endereco: { type: "string" },
             logo_url: { type: "string" },
-            capa_url: { type: "string" },
+            capa_url: {
+              type: "string",
+              description:
+                "Imagem da capa (compatibilidade). Para vídeo e estado completo use definirHero e o campo `capa`.",
+            },
             cor_primaria: { type: "string", example: "#C0392B" },
             cor_secundaria: { type: "string" },
             horarios: { type: "object" },
@@ -304,9 +353,41 @@ export function OPENAPI_MUSE(baseUrl: string) {
       "/stores/{lojaId}": {
         get: {
           operationId: "consultarLoja",
+          summary:
+            "Dados da loja, incluindo a capa do cardápio (campo `capa`: vídeo/imagem/nenhum).",
           parameters: [loja],
           responses: {
-            "200": { description: "Loja.", content: json({ type: "object" }) },
+            "200": {
+              description: "Loja.",
+              content: json(
+                {
+                  type: "object",
+                  properties: {
+                    ok: { const: true },
+                    loja: {
+                      type: "object",
+                      properties: { capa: { $ref: "#/components/schemas/Capa" } },
+                    },
+                  },
+                },
+                {
+                  ok: true,
+                  loja: {
+                    id: "6f1c…",
+                    nome: "Pizzaria Horizonte — Pituba",
+                    link_do_cardapio: "https://cardapio.flydelivery.app/horizonte-pituba",
+                    capa: {
+                      tipo: "video",
+                      video_url: "https://flycontrol.conectfly.com.br/api/public/midia/…",
+                      imagem_url: "https://flycontrol.conectfly.com.br/api/public/midia/…",
+                      programacao_ativa: false,
+                      versao: "2026-12-19T18:05:00.000Z",
+                    },
+                    versao: "2026-12-19T18:05:00.000Z",
+                  },
+                },
+              ),
+            },
             "404": { description: "Não encontrada ou sem acesso." },
             ...respostasPadrao,
           },
@@ -335,6 +416,146 @@ export function OPENAPI_MUSE(baseUrl: string) {
             "200": { description: "Resultado.", content: json({ type: "object" }) },
             "409": { description: "Conflito de versão." },
             "422": { description: "Dados inválidos." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/hero/media": {
+        post: {
+          operationId: "enviarMidiaDaCapa",
+          summary:
+            "Envia o arquivo da capa (vídeo ou imagem) e devolve um midia_id. NÃO muda a capa: depois chame definirHero.",
+          description:
+            "Corpo = o arquivo cru (não JSON). Content-Type: video/mp4, video/webm, image/jpeg, image/png ou image/webp. " +
+            "Limites: vídeo até 25 MB e até 60 s (duração conferida em MP4); imagem até 10 MB. O formato real é conferido pelo conteúdo. " +
+            "Mesmo arquivo enviado de novo devolve o mesmo midia_id, sem cópia. Permissão: Editar perfil comercial (stores:write).",
+          parameters: [loja, idem],
+          requestBody: {
+            required: true,
+            content: {
+              "video/mp4": { schema: { type: "string", format: "binary" } },
+              "video/webm": { schema: { type: "string", format: "binary" } },
+              "image/jpeg": { schema: { type: "string", format: "binary" } },
+              "image/png": { schema: { type: "string", format: "binary" } },
+              "image/webp": { schema: { type: "string", format: "binary" } },
+            },
+          },
+          responses: {
+            "201": {
+              description: "Arquivo guardado para esta loja.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  estado: "arquivo_guardado",
+                  midia: {
+                    midia_id: "muse-3f2a9c0e1b7d4a6f8e2c1d0b9a8f7e6d.mp4",
+                    tipo: "video",
+                    tipo_conteudo: "video/mp4",
+                    bytes: 4194304,
+                    duracao_segundos: 12.5,
+                    duracao_conferida: true,
+                    ja_existia: false,
+                  },
+                  operacao_id: "b0c1…",
+                },
+              ),
+            },
+            "413": { description: "Arquivo acima de 25 MB." },
+            "415": { description: "Content-Type não aceito." },
+            "422": {
+              description: "Formato real, tamanho ou duração fora das regras. Nada gravado.",
+            },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/hero": {
+        patch: {
+          operationId: "definirHero",
+          summary:
+            "Define, troca ou remove a capa do cardápio (vídeo ou imagem). dry_run mostra antes/depois sem gravar.",
+          description:
+            "Grava nos mesmos campos da aba Capa do painel e publica pela mesma sincronização da ficha da loja. " +
+            "Permissões: Editar perfil comercial (stores:write); publicar no cardápio online exige também Publicar (menu:publish). " +
+            "Todos os arquivos são conferidos antes de gravar; com qualquer erro nada é gravado. " +
+            "No site o vídeo toca em repetição, sem som e dentro da página, com a imagem da capa aparecendo enquanto carrega. " +
+            "Estados: simulacao, sem_alteracoes, salvo_no_painel, aguardando_ativacao, sincronizacao_pendente (retome com POST /stores/{id}/publish), enviado_sem_conferencia, publicado (conferido na ficha devolvida pelo site).",
+          parameters: [loja, idem],
+          requestBody: {
+            required: true,
+            content: json(
+              {
+                type: "object",
+                required: ["tipo"],
+                additionalProperties: false,
+                properties: {
+                  tipo: { enum: ["video", "imagem", "nenhum"] },
+                  video: {
+                    $ref: "#/components/schemas/MidiaDaCapa",
+                    description: 'Só com tipo "video". Pode ser omitido para manter o vídeo atual.',
+                  },
+                  imagem: {
+                    oneOf: [{ $ref: "#/components/schemas/MidiaDaCapa" }, { type: "null" }],
+                    description:
+                      'Com tipo "imagem": a capa. Com tipo "video": a imagem mostrada enquanto o vídeo carrega (null remove). Omitido = mantém.',
+                  },
+                  versao_esperada: {
+                    type: "string",
+                    description: "capa.versao lida antes; se a loja mudou, 409 sem gravar.",
+                  },
+                  dry_run: { type: "boolean" },
+                  publicar: { type: "boolean", default: true },
+                },
+              },
+              {
+                tipo: "video",
+                video: { midia_id: "muse-3f2a9c0e1b7d4a6f8e2c1d0b9a8f7e6d.mp4" },
+                imagem: { url: "https://exemplo.com.br/capa-horizonte.jpg" },
+                versao_esperada: "2026-12-19T18:00:00.000Z",
+                dry_run: true,
+              },
+            ),
+          },
+          responses: {
+            "200": {
+              description: "Resultado.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  estado: "publicado",
+                  explicacao: "Gravado no painel e conferido no cardápio online.",
+                  diferencas: [
+                    { campo: "hero_media_type", antes: "image", depois: "video" },
+                    {
+                      campo: "hero_video_url",
+                      antes: null,
+                      depois:
+                        "https://flycontrol.conectfly.com.br/api/public/midia/…/hero/…/muse-3f2a….mp4?token=…",
+                    },
+                  ],
+                  avisos: [],
+                  capa: {
+                    tipo: "video",
+                    video_url: "https://flycontrol.conectfly.com.br/api/public/midia/…",
+                    imagem_url: "https://flycontrol.conectfly.com.br/api/public/midia/…",
+                    programacao_ativa: false,
+                    versao: "2026-12-19T18:05:00.000Z",
+                  },
+                  publicacao: {
+                    site: "online",
+                    enviados: 1,
+                    pendentes: 0,
+                    falhas: [],
+                    capa_no_site: { nivel: "completa", divergencias: [] },
+                  },
+                  operacao_id: "c2d3…",
+                },
+              ),
+            },
+            "409": { description: "Conflito de versão: nada sobrescrito." },
+            "422": { description: "Campos inválidos (detalhes por campo). Nada gravado." },
             ...respostasPadrao,
           },
         },
