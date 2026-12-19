@@ -48,8 +48,10 @@ import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as ApiOrdersRouteImport } from './routes/api/orders'
 import { Route as ApiSyncTableSessionsRouteImport } from './routes/api/sync-table-sessions'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
+import { Route as ConviteTokenRouteImport } from './routes/convite.$token'
 import { Route as LojaSlugRouteImport } from './routes/loja.$slug'
 import { Route as PagamentoPlanoRouteImport } from './routes/pagamento.$plano'
+import { Route as PreviaTokenRouteImport } from './routes/previa.$token'
 import { Route as PrintOrderIdRouteImport } from './routes/print.$orderId'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
 import { Route as AppAdminAffiliatesRouteImport } from './routes/_app/admin/affiliates'
@@ -115,6 +117,7 @@ import { Route as AppAdminAffiliatesReferralsRouteImport } from './routes/_app/a
 import { Route as AppAdminAffiliatesReportRouteImport } from './routes/_app/admin/affiliates.report'
 import { Route as AppAdminAffiliatesSettingsRouteImport } from './routes/_app/admin/affiliates.settings'
 import { Route as AppAdminAffiliatesWithdrawalsRouteImport } from './routes/_app/admin/affiliates.withdrawals'
+import { Route as AppAdminIntegracoesMuseRouteImport } from './routes/_app/admin/integracoes/muse'
 import { Route as AffiliatesDashboardLojasReferralIdRouteImport } from './routes/affiliates.dashboard.lojas.$referralId'
 import { Route as ApiCrmOrderNotificationsResultRouteImport } from './routes/api/crm.order-notifications.result'
 import { Route as ApiCrmOutboxResultRouteImport } from './routes/api/crm.outbox.result'
@@ -129,6 +132,7 @@ import { Route as ApiPizzeriasIdReactivateRouteImport } from './routes/api/pizze
 import { Route as ApiPublicMidiaSplatRouteImport } from './routes/api/public/midia.$'
 import { Route as AppAdminAffiliatesPartnersIndexRouteImport } from './routes/_app/admin/affiliates.partners.index'
 import { Route as AppAdminAffiliatesPartnersAffiliateIdRouteImport } from './routes/_app/admin/affiliates.partners.$affiliateId'
+import { Route as ApiIntegrationsMuseV1SplatRouteImport } from './routes/api/integrations.muse.v1.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -324,6 +328,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConviteTokenRoute = ConviteTokenRouteImport.update({
+  id: '/convite/$token',
+  path: '/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LojaSlugRoute = LojaSlugRouteImport.update({
   id: '/loja/$slug',
   path: '/loja/$slug',
@@ -332,6 +341,11 @@ const LojaSlugRoute = LojaSlugRouteImport.update({
 const PagamentoPlanoRoute = PagamentoPlanoRouteImport.update({
   id: '/pagamento/$plano',
   path: '/pagamento/$plano',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreviaTokenRoute = PreviaTokenRouteImport.update({
+  id: '/previa/$token',
+  path: '/previa/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PrintOrderIdRoute = PrintOrderIdRouteImport.update({
@@ -678,6 +692,11 @@ const AppAdminAffiliatesWithdrawalsRoute =
     path: '/withdrawals',
     getParentRoute: () => AppAdminAffiliatesRoute,
   } as any)
+const AppAdminIntegracoesMuseRoute = AppAdminIntegracoesMuseRouteImport.update({
+  id: '/integracoes/muse',
+  path: '/integracoes/muse',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AffiliatesDashboardLojasReferralIdRoute =
   AffiliatesDashboardLojasReferralIdRouteImport.update({
     id: '/lojas/$referralId',
@@ -756,6 +775,12 @@ const AppAdminAffiliatesPartnersAffiliateIdRoute =
     path: '/partners/$affiliateId',
     getParentRoute: () => AppAdminAffiliatesRoute,
   } as any)
+const ApiIntegrationsMuseV1SplatRoute =
+  ApiIntegrationsMuseV1SplatRouteImport.update({
+    id: '/api/integrations/muse/v1/$',
+    path: '/api/integrations/muse/v1/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -795,8 +820,10 @@ export interface FileRoutesByFullPath {
   '/api/orders': typeof ApiOrdersRoute
   '/api/sync-table-sessions': typeof ApiSyncTableSessionsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/loja/$slug': typeof LojaSlugRoute
   '/pagamento/$plano': typeof PagamentoPlanoRoute
+  '/previa/$token': typeof PreviaTokenRoute
   '/print/$orderId': typeof PrintOrderIdRoute
   '/affiliates/': typeof AffiliatesIndexRoute
   '/admin/affiliates': typeof AppAdminAffiliatesRouteWithChildren
@@ -862,6 +889,7 @@ export interface FileRoutesByFullPath {
   '/admin/affiliates/report': typeof AppAdminAffiliatesReportRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/admin/integracoes/muse': typeof AppAdminIntegracoesMuseRoute
   '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
@@ -876,6 +904,7 @@ export interface FileRoutesByFullPath {
   '/api/public/midia/$': typeof ApiPublicMidiaSplatRoute
   '/admin/affiliates/': typeof AppAdminAffiliatesIndexRoute
   '/admin/affiliates/partners/$affiliateId': typeof AppAdminAffiliatesPartnersAffiliateIdRoute
+  '/api/integrations/muse/v1/$': typeof ApiIntegrationsMuseV1SplatRoute
   '/admin/affiliates/partners/': typeof AppAdminAffiliatesPartnersIndexRoute
 }
 export interface FileRoutesByTo {
@@ -912,8 +941,10 @@ export interface FileRoutesByTo {
   '/api/orders': typeof ApiOrdersRoute
   '/api/sync-table-sessions': typeof ApiSyncTableSessionsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/loja/$slug': typeof LojaSlugRoute
   '/pagamento/$plano': typeof PagamentoPlanoRoute
+  '/previa/$token': typeof PreviaTokenRoute
   '/print/$orderId': typeof PrintOrderIdRoute
   '/affiliates': typeof AffiliatesIndexRoute
   '/admin/analytics': typeof AppAdminAnalyticsRoute
@@ -978,6 +1009,7 @@ export interface FileRoutesByTo {
   '/admin/affiliates/report': typeof AppAdminAffiliatesReportRoute
   '/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/admin/integracoes/muse': typeof AppAdminIntegracoesMuseRoute
   '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
@@ -992,6 +1024,7 @@ export interface FileRoutesByTo {
   '/api/public/midia/$': typeof ApiPublicMidiaSplatRoute
   '/admin/affiliates': typeof AppAdminAffiliatesIndexRoute
   '/admin/affiliates/partners/$affiliateId': typeof AppAdminAffiliatesPartnersAffiliateIdRoute
+  '/api/integrations/muse/v1/$': typeof ApiIntegrationsMuseV1SplatRoute
   '/admin/affiliates/partners': typeof AppAdminAffiliatesPartnersIndexRoute
 }
 export interface FileRoutesById {
@@ -1034,8 +1067,10 @@ export interface FileRoutesById {
   '/api/orders': typeof ApiOrdersRoute
   '/api/sync-table-sessions': typeof ApiSyncTableSessionsRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/convite/$token': typeof ConviteTokenRoute
   '/loja/$slug': typeof LojaSlugRoute
   '/pagamento/$plano': typeof PagamentoPlanoRoute
+  '/previa/$token': typeof PreviaTokenRoute
   '/print/$orderId': typeof PrintOrderIdRoute
   '/affiliates/': typeof AffiliatesIndexRoute
   '/_app/admin/affiliates': typeof AppAdminAffiliatesRouteWithChildren
@@ -1101,6 +1136,7 @@ export interface FileRoutesById {
   '/_app/admin/affiliates/report': typeof AppAdminAffiliatesReportRoute
   '/_app/admin/affiliates/settings': typeof AppAdminAffiliatesSettingsRoute
   '/_app/admin/affiliates/withdrawals': typeof AppAdminAffiliatesWithdrawalsRoute
+  '/_app/admin/integracoes/muse': typeof AppAdminIntegracoesMuseRoute
   '/affiliates/dashboard/lojas/$referralId': typeof AffiliatesDashboardLojasReferralIdRoute
   '/api/crm/order-notifications/result': typeof ApiCrmOrderNotificationsResultRoute
   '/api/crm/outbox/result': typeof ApiCrmOutboxResultRoute
@@ -1115,6 +1151,7 @@ export interface FileRoutesById {
   '/api/public/midia/$': typeof ApiPublicMidiaSplatRoute
   '/_app/admin/affiliates/': typeof AppAdminAffiliatesIndexRoute
   '/_app/admin/affiliates/partners/$affiliateId': typeof AppAdminAffiliatesPartnersAffiliateIdRoute
+  '/api/integrations/muse/v1/$': typeof ApiIntegrationsMuseV1SplatRoute
   '/_app/admin/affiliates/partners/': typeof AppAdminAffiliatesPartnersIndexRoute
 }
 export interface FileRouteTypes {
@@ -1157,8 +1194,10 @@ export interface FileRouteTypes {
     | '/api/orders'
     | '/api/sync-table-sessions'
     | '/auth/callback'
+    | '/convite/$token'
     | '/loja/$slug'
     | '/pagamento/$plano'
+    | '/previa/$token'
     | '/print/$orderId'
     | '/affiliates/'
     | '/admin/affiliates'
@@ -1224,6 +1263,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/report'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
+    | '/admin/integracoes/muse'
     | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
@@ -1238,6 +1278,7 @@ export interface FileRouteTypes {
     | '/api/public/midia/$'
     | '/admin/affiliates/'
     | '/admin/affiliates/partners/$affiliateId'
+    | '/api/integrations/muse/v1/$'
     | '/admin/affiliates/partners/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -1274,8 +1315,10 @@ export interface FileRouteTypes {
     | '/api/orders'
     | '/api/sync-table-sessions'
     | '/auth/callback'
+    | '/convite/$token'
     | '/loja/$slug'
     | '/pagamento/$plano'
+    | '/previa/$token'
     | '/print/$orderId'
     | '/affiliates'
     | '/admin/analytics'
@@ -1340,6 +1383,7 @@ export interface FileRouteTypes {
     | '/admin/affiliates/report'
     | '/admin/affiliates/settings'
     | '/admin/affiliates/withdrawals'
+    | '/admin/integracoes/muse'
     | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
@@ -1354,6 +1398,7 @@ export interface FileRouteTypes {
     | '/api/public/midia/$'
     | '/admin/affiliates'
     | '/admin/affiliates/partners/$affiliateId'
+    | '/api/integrations/muse/v1/$'
     | '/admin/affiliates/partners'
   id:
     | '__root__'
@@ -1395,8 +1440,10 @@ export interface FileRouteTypes {
     | '/api/orders'
     | '/api/sync-table-sessions'
     | '/auth/callback'
+    | '/convite/$token'
     | '/loja/$slug'
     | '/pagamento/$plano'
+    | '/previa/$token'
     | '/print/$orderId'
     | '/affiliates/'
     | '/_app/admin/affiliates'
@@ -1462,6 +1509,7 @@ export interface FileRouteTypes {
     | '/_app/admin/affiliates/report'
     | '/_app/admin/affiliates/settings'
     | '/_app/admin/affiliates/withdrawals'
+    | '/_app/admin/integracoes/muse'
     | '/affiliates/dashboard/lojas/$referralId'
     | '/api/crm/order-notifications/result'
     | '/api/crm/outbox/result'
@@ -1476,6 +1524,7 @@ export interface FileRouteTypes {
     | '/api/public/midia/$'
     | '/_app/admin/affiliates/'
     | '/_app/admin/affiliates/partners/$affiliateId'
+    | '/api/integrations/muse/v1/$'
     | '/_app/admin/affiliates/partners/'
   fileRoutesById: FileRoutesById
 }
@@ -1497,8 +1546,10 @@ export interface RootRouteChildren {
   ApiOrdersRoute: typeof ApiOrdersRoute
   ApiSyncTableSessionsRoute: typeof ApiSyncTableSessionsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ConviteTokenRoute: typeof ConviteTokenRoute
   LojaSlugRoute: typeof LojaSlugRoute
   PagamentoPlanoRoute: typeof PagamentoPlanoRoute
+  PreviaTokenRoute: typeof PreviaTokenRoute
   PrintOrderIdRoute: typeof PrintOrderIdRoute
   ApiBillingCloseCyclesRoute: typeof ApiBillingCloseCyclesRoute
   ApiCrmCatalogRoute: typeof ApiCrmCatalogRoute
@@ -1537,6 +1588,7 @@ export interface RootRouteChildren {
   ApiPizzeriasIdProvisionRoute: typeof ApiPizzeriasIdProvisionRoute
   ApiPizzeriasIdReactivateRoute: typeof ApiPizzeriasIdReactivateRoute
   ApiPublicMidiaSplatRoute: typeof ApiPublicMidiaSplatRoute
+  ApiIntegrationsMuseV1SplatRoute: typeof ApiIntegrationsMuseV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1814,6 +1866,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/convite/$token': {
+      id: '/convite/$token'
+      path: '/convite/$token'
+      fullPath: '/convite/$token'
+      preLoaderRoute: typeof ConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/loja/$slug': {
       id: '/loja/$slug'
       path: '/loja/$slug'
@@ -1826,6 +1885,13 @@ declare module '@tanstack/react-router' {
       path: '/pagamento/$plano'
       fullPath: '/pagamento/$plano'
       preLoaderRoute: typeof PagamentoPlanoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/previa/$token': {
+      id: '/previa/$token'
+      path: '/previa/$token'
+      fullPath: '/previa/$token'
+      preLoaderRoute: typeof PreviaTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/print/$orderId': {
@@ -2283,6 +2349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAffiliatesWithdrawalsRouteImport
       parentRoute: typeof AppAdminAffiliatesRoute
     }
+    '/_app/admin/integracoes/muse': {
+      id: '/_app/admin/integracoes/muse'
+      path: '/integracoes/muse'
+      fullPath: '/admin/integracoes/muse'
+      preLoaderRoute: typeof AppAdminIntegracoesMuseRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/affiliates/dashboard/lojas/$referralId': {
       id: '/affiliates/dashboard/lojas/$referralId'
       path: '/lojas/$referralId'
@@ -2381,6 +2454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAffiliatesPartnersAffiliateIdRouteImport
       parentRoute: typeof AppAdminAffiliatesRoute
     }
+    '/api/integrations/muse/v1/$': {
+      id: '/api/integrations/muse/v1/$'
+      path: '/api/integrations/muse/v1/$'
+      fullPath: '/api/integrations/muse/v1/$'
+      preLoaderRoute: typeof ApiIntegrationsMuseV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -2423,6 +2503,7 @@ interface AppAdminRouteChildren {
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminVitrineSiteRoute: typeof AppAdminVitrineSiteRoute
   AppAdminIndexRoute: typeof AppAdminIndexRoute
+  AppAdminIntegracoesMuseRoute: typeof AppAdminIntegracoesMuseRoute
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
@@ -2436,6 +2517,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminVitrineSiteRoute: AppAdminVitrineSiteRoute,
   AppAdminIndexRoute: AppAdminIndexRoute,
+  AppAdminIntegracoesMuseRoute: AppAdminIntegracoesMuseRoute,
 }
 
 const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
@@ -2617,8 +2699,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOrdersRoute: ApiOrdersRoute,
   ApiSyncTableSessionsRoute: ApiSyncTableSessionsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ConviteTokenRoute: ConviteTokenRoute,
   LojaSlugRoute: LojaSlugRoute,
   PagamentoPlanoRoute: PagamentoPlanoRoute,
+  PreviaTokenRoute: PreviaTokenRoute,
   PrintOrderIdRoute: PrintOrderIdRoute,
   ApiBillingCloseCyclesRoute: ApiBillingCloseCyclesRoute,
   ApiCrmCatalogRoute: ApiCrmCatalogRoute,
@@ -2658,6 +2742,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPizzeriasIdProvisionRoute: ApiPizzeriasIdProvisionRoute,
   ApiPizzeriasIdReactivateRoute: ApiPizzeriasIdReactivateRoute,
   ApiPublicMidiaSplatRoute: ApiPublicMidiaSplatRoute,
+  ApiIntegrationsMuseV1SplatRoute: ApiIntegrationsMuseV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Package,
   PieChart,
+  Plug,
   Search,
   Settings,
   Smartphone,
@@ -157,6 +158,8 @@ export const GRUPO_DA_PLATAFORMA: GrupoDeMenu = {
     },
     // Os alimentos que flutuam no topo da página inicial do site.
     { to: "/admin/vitrine-site", label: "Vitrine do site", icon: Sparkles },
+    // Chave do agente Muse: cadastro de lojistas e cardápios por comando.
+    { to: "/admin/integracoes/muse", label: "Integrações → Muse", icon: Plug },
   ],
 };
 

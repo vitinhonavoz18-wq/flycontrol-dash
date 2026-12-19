@@ -20,6 +20,17 @@ interface SyncParams {
   pizzeriaSlug: string;
   pizzeriaApiKey: string;
   syncEndpoint?: string;
+  /**
+   * Sem o diário detalhado no console. A integração Muse roda no servidor e
+   * não pode deixar trechos da chave da loja nem o conteúdo enviado nos logs.
+   */
+  silencioso?: boolean;
+  /**
+   * Repetir sozinho quando a rede falha. A integração Muse desliga isto na
+   * CRIAÇÃO: se o site gravou e só a resposta se perdeu, repetir criaria o
+   * item duas vezes. Ela mesma retoma depois, conferindo o site antes.
+   */
+  repetirEmFalhaDeRede?: boolean;
 }
 
 type Protocol = "rest" | "legacy";
@@ -64,7 +75,7 @@ function detectProtocol(endpoint: string): Protocol {
  * (…/api/public/menu-sync/{slug}/{token}) are automatically rewritten so
  * writes never hit the read-only SPA shell.
  */
-function deriveRestBase(endpoint: string): string {
+export function deriveRestBase(endpoint: string): string {
   try {
     const u = new URL(endpoint);
     let pathname = u.pathname.replace(/\/+$/, "");
@@ -128,12 +139,11 @@ const SF_ID_PREFIXES = [
  * Strip internal FlyControl prefix from a SiteCreatorFly external ID.
  * SF stores raw UUIDs in Postgres UUID columns; prefixed IDs are rejected.
  */
-function normalizeExternalId(externalId?: string): string | undefined {
+export function normalizeExternalId(externalId?: string): string | undefined {
   if (!externalId) return externalId;
   for (const prefix of SF_ID_PREFIXES) {
     if (externalId.startsWith(prefix)) {
       const stripped = externalId.slice(prefix.length);
-      console.log(`[SyncExternal] Normalized external ID: ${externalId} → ${stripped}`);
       return stripped;
     }
   }
@@ -162,6 +172,7 @@ export async function syncToExternal(
   params: SyncParams,
 ): Promise<{ success: boolean; externalId?: string; error?: string }> {
   const { type, action, externalId, data, pizzeriaSlug, pizzeriaApiKey, syncEndpoint } = params;
+  const log: (...args: unknown[]) => void = params.silencioso ? () => {} : console.log;
 
   const externalType = mapExternalType(type, data);
 
@@ -175,14 +186,14 @@ export async function syncToExternal(
 
   const protocol = detectProtocol(rawEndpoint);
 
-  console.log(`--- [SyncExternal] Início da Ação: ${action} ---`);
-  console.log("Protocolo selecionado:", protocol);
-  console.log("Endpoint base:", rawEndpoint);
-  console.log("Tipo do item:", externalType);
-  console.log("Ação:", action);
-  console.log("Slug usado:", pizzeriaSlug);
-  console.log("ID/External ID usado:", externalId);
-  console.log(
+  log(`--- [SyncExternal] Início da Ação: ${action} ---`);
+  log("Protocolo selecionado:", protocol);
+  log("Endpoint base:", rawEndpoint);
+  log("Tipo do item:", externalType);
+  log("Ação:", action);
+  log("Slug usado:", pizzeriaSlug);
+  log("ID/External ID usado:", externalId);
+  log(
     "Headers: { Content-Type: application/json, x-api-key: " +
       (pizzeriaApiKey
         ? `${pizzeriaApiKey.substring(0, 4)}...${pizzeriaApiKey.substring(pizzeriaApiKey.length - 4)}`
@@ -201,6 +212,7 @@ export async function syncToExternal(
     let url: string;
     let method: string;
     let bodyObj: any | undefined;
+    if (params.silencioso) console.info(`[SyncExternal] ${action} ${externalType}`);
 
     if (protocol === "rest") {
       const resourcePath = REST_RESOURCE_PATH[externalType] ?? externalType;
@@ -283,15 +295,18 @@ export async function syncToExternal(
       bodyObj = legacyBody;
     }
 
-    console.log("URL final:", url);
-    console.log("Método HTTP:", method);
-    console.log("Payload enviado:", bodyObj ? JSON.stringify(bodyObj, null, 2) : "<no body>");
+    log("URL final:", url);
+    log("Método HTTP:", method);
+    log("Payload enviado:", bodyObj ? JSON.stringify(bodyObj, null, 2) : "<no body>");
 
     const init: RequestInit = { method, headers, signal: AbortSignal.timeout(20_000) };
     if (bodyObj !== undefined) init.body = JSON.stringify(bodyObj);
 
-    const response = await fetchComRetry(url, init);
-    console.log("Status HTTP recebido:", response.status);
+    const response =
+      params.repetirEmFalhaDeRede === false
+        ? await fetch(url, init)
+        : await fetchComRetry(url, init);
+    log("Status HTTP recebido:", response.status);
 
     if (response.status === 404) {
       console.error("[SyncExternal] 404 - Endpoint não encontrado");
@@ -304,13 +319,13 @@ export async function syncToExternal(
 
     // 204 No Content — common for DELETE/PATCH in REST.
     if (response.status === 204) {
-      console.log("Resposta: 204 No Content");
+      log("Resposta: 204 No Content");
       return { success: true, externalId };
     }
 
     const contentType = response.headers.get("content-type") || "";
     const text = await response.text();
-    console.log("Resposta bruta recebida:", text);
+    log("Resposta bruta recebida:", text);
 
     // Any successful 2xx response is considered a sync success.
     if (response.ok) {
@@ -373,7 +388,7 @@ export async function syncToExternal(
     }
     return { success: false, error: error.message || "network_error" };
   } finally {
-    console.log(`--- [SyncExternal] Fim da Ação: ${action} ---`);
+    log(`--- [SyncExternal] Fim da Ação: ${action} ---`);
   }
 }
 
