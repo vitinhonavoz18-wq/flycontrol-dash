@@ -413,7 +413,7 @@ export const Route = createFileRoute("/api/orders")({
                   message:
                     conferencia.motivo === "subtotal_inconsistente"
                       ? "O subtotal do pedido não confere com a soma dos itens."
-                      : "A conta de uma das pizzas não fecha. O pedido não foi gravado.",
+                      : "A conta de um dos itens montados (pizza ou montagem do nicho) não fecha. O pedido não foi gravado.",
                   details: conferencia,
                 }),
                 { status: 422, headers: cors },
@@ -959,8 +959,15 @@ export const Route = createFileRoute("/api/orders")({
                 total_price: Number(it.quantity || 1) * parseMoney(it.unit_price || it.price || 0),
                 // Pizza do configurador: a descrição completa (frações, borda,
                 // adicionais, "sem cebola", observação) é o que a cozinha lê.
+                // Item montado no fluxo de um nicho (açaí, hambúrguer, bolo...):
+                // a descrição da montagem inteira, do mesmo jeito.
                 observations:
-                  it.pizza?.descricao || it.notes || it.observacao || it.item_notes || null,
+                  it.pizza?.descricao ||
+                  it.montagem?.descricao ||
+                  it.notes ||
+                  it.observacao ||
+                  it.item_notes ||
+                  null,
               }));
               await (supabaseAdmin.from("order_items") as any).insert(orderItemsToInsert);
             } catch (err) {

@@ -82,6 +82,14 @@ import {
   type ErroDeCampo,
   type MidiaPreparada,
 } from "./capa.server";
+import {
+  configuracoesNovas,
+  conferirFormaNoSite,
+  formaParaApi,
+  modelosParaApi,
+  planejarForma,
+} from "./formaDePedido";
+import { catalogoDasLinhas } from "@/lib/site/formaDePedido";
 
 export const PREFIXO_DA_API = "/api/integrations/muse/v1";
 const MAX_CORPO = 512 * 1024;
@@ -171,6 +179,8 @@ function lojaParaApi(l: any) {
     /** Mantido por compatibilidade: a imagem da capa. O estado completo está em `capa`. */
     capa_url: l.hero_image_url ?? null,
     capa: capaParaApi(l),
+    /** Tipo de estabelecimento e forma de pedido (fluxo de montagem por nicho). */
+    forma_de_pedido: formaParaApi(l),
     cor_primaria: l.primary_color ?? null,
     cor_secundaria: l.secondary_color ?? null,
     horarios: l.opening_hours ?? null,
@@ -781,6 +791,185 @@ const ROTAS: Rota[] = [
           avisos,
           capa: capaParaApi(gravada),
           publicacao: relatorioDaFila(fila, null),
+        },
+        estadoDaOperacao: estado === "sincronizacao_pendente" ? "sync_pending" : "succeeded",
+        lojaId: loja.id,
+      };
+    },
+  },
+  {
+    metodo: "GET",
+    padrao: "/order-flow/models",
+    operationId: "listarFormasDePedido",
+    escopo: "stores:read",
+    escrita: false,
+    handler: async () => ({
+      status: 200,
+      corpo: { ok: true, modelos: modelosParaApi() },
+    }),
+  },
+  {
+    metodo: "PATCH",
+    padrao: "/stores/:lojaId/order-flow",
+    operationId: "definirFormaDePedido",
+    escopo: "stores:write",
+    escrita: true,
+    loja: "lojaId",
+    handler: async (ctx, loja) => {
+      const rejeitar = (lista: ErroDeCampo[]): Saida => ({
+        status: 422,
+        corpo: {
+          ok: false,
+          erro: {
+            codigo: "dados_invalidos",
+            mensagem: "Corrija os campos. Nada foi gravado.",
+            detalhes: lista,
+          },
+        },
+        estadoDaOperacao: "rejected",
+        lojaId: loja.id,
+      });
+      const conflito = (mensagem: string): Saida => ({
+        status: 409,
+        corpo: { ok: false, erro: { codigo: "conflito", mensagem } },
+        estadoDaOperacao: "rejected",
+        lojaId: loja.id,
+      });
+      if (ctx.corpo?.versao_esperada && ctx.corpo.versao_esperada !== loja.updated_at)
+        return conflito("A loja foi alterada depois da leitura. Leia de novo antes de mudar.");
+
+      // 1) Ler o cardápio desta loja e conferir TUDO antes de gravar.
+      const q = (t: string) => ctx.deps.db.from(t).select("*").eq("pizzeria_id", loja.id);
+      const [cats, prods, tams, extras] = await Promise.all([
+        q("menu_categories"),
+        q("menu_products"),
+        q("pizzeria_pizza_sizes"),
+        q("menu_extras"),
+      ]);
+      const catalogo = catalogoDasLinhas({
+        categorias: ou<any[]>(cats, "formaDePedido") ?? [],
+        produtos: ou<any[]>(prods, "formaDePedido") ?? [],
+        tamanhos: ou<any[]>(tams, "formaDePedido") ?? [],
+        complementos: ou<any[]>(extras, "formaDePedido") ?? [],
+      });
+      const r = planejarForma(loja, catalogo, ctx.corpo, ctx.agora);
+      if (!r.ok) return rejeitar(r.erros);
+      const { plano } = r;
+      const simular = ctx.corpo?.dry_run === true;
+      const versao = loja.updated_at ?? "";
+      const pedido = semControle(ctx.corpo);
+      delete (pedido as any).versao_esperada;
+
+      // 2) Trocar o nicho (ou o fluxo de uma categoria) exige a simulação
+      //    antes: o dry_run devolve um token que vale 30 min, para ESTA loja,
+      //    ESTA versão e ESTE pedido. É o "vi a prévia e confirmo" do painel.
+      let confirmacao: any = null;
+      let confirmationHash: string | null = null;
+      if (simular && plano.mudaFluxo) {
+        const token = tokenAleatorio();
+        confirmationHash = await hashDeConfirmacao(token, loja.id, versao, pedido);
+        confirmacao = {
+          token,
+          expira_em_minutos: CONFIRMACAO_MINUTOS,
+          motivo:
+            "Troca a forma de pedido do cardápio. Reenvie o mesmo pedido, sem dry_run, com este token.",
+        };
+      }
+      const base = {
+        diferencas: plano.diferencas,
+        impacto: plano.impacto,
+        avisos: plano.avisos,
+      };
+      if (simular)
+        return {
+          status: 200,
+          corpo: {
+            ok: true,
+            estado: "simulacao",
+            explicacao: "Nada foi gravado. Confira o impacto e repita sem dry_run para aplicar.",
+            ...base,
+            ...(confirmacao ? { confirmacao } : {}),
+            versao: loja.updated_at ?? null,
+          },
+          estadoDaOperacao: "succeeded",
+          lojaId: loja.id,
+          confirmationHash,
+        };
+      if (!plano.diferencas.length)
+        return {
+          status: 200,
+          corpo: {
+            ok: true,
+            estado: "sem_alteracoes",
+            ...base,
+            forma_de_pedido: formaParaApi(loja),
+          },
+          estadoDaOperacao: "succeeded",
+          lojaId: loja.id,
+        };
+      if (plano.mudaFluxo) {
+        const token = String(ctx.corpo?.confirmacao ?? "");
+        const ok =
+          token &&
+          (await confirmacaoValida(
+            ctx,
+            loja.id,
+            await hashDeConfirmacao(token, loja.id, versao, pedido),
+          ));
+        if (!ok)
+          return {
+            status: 409,
+            corpo: {
+              ok: false,
+              estado: "rejeitado",
+              gravou: false,
+              erro: {
+                codigo: "confirmacao_necessaria",
+                mensagem: `Trocar a forma de pedido exige ver o impacto antes: faça a simulação (dry_run: true) e reenvie o mesmo pedido com o token "confirmacao" em até ${CONFIRMACAO_MINUTOS} min, sem a loja ter mudado.`,
+              },
+              ...base,
+            },
+            estadoDaOperacao: "rejected",
+            lojaId: loja.id,
+          };
+      }
+
+      // 3) Gravar com controle de versão (o mesmo do editarLoja/definirHero).
+      let upd = ctx.deps.db
+        .from("pizzerias")
+        .update({ site_settings: configuracoesNovas(loja, plano) })
+        .eq("id", loja.id);
+      upd = loja.updated_at ? upd.eq("updated_at", loja.updated_at) : upd;
+      const linhas = ou<any[]>(await upd.select("*"), "definirFormaDePedido");
+      if (!linhas?.length)
+        return conflito("A loja foi alterada no painel durante a gravação. Nada foi sobrescrito.");
+      const gravada = linhas[0];
+
+      // 4) Mandar ao cardápio online pela mesma ficha da loja e conferir.
+      await enfileirar(ctx.deps.db, loja.id, ctx.operacaoId, [
+        { entity: "restaurant", entity_id: loja.id, action: "update" },
+      ]);
+      const publicar = pedePublicar(ctx) && ctx.chave.escopos.includes("menu:publish");
+      const fila = publicar ? await processarFila(ctx.deps.db, loja.id) : null;
+      const noSite =
+        fila && fila.fichaNoSite !== undefined
+          ? conferirFormaNoSite(gravada, fila.fichaNoSite)
+          : null;
+      let estado: string;
+      if (!publicar) estado = "salvo_no_painel";
+      else if (fila!.estadoDoSite === "sem_site") estado = "aguardando_ativacao";
+      else if (fila!.pendentes || !noSite) estado = "sincronizacao_pendente";
+      else if (noSite.nivel !== "completa") estado = "enviado_sem_conferencia";
+      else estado = noSite.divergencias.length ? "sincronizacao_pendente" : "publicado";
+      return {
+        status: 200,
+        corpo: {
+          ok: true,
+          estado,
+          explicacao: explicarEstado(estado),
+          ...base,
+          forma_de_pedido: formaParaApi(gravada),
+          publicacao: fila ? { ...relatorioDaFila(fila, null), forma_no_site: noSite } : null,
         },
         estadoDaOperacao: estado === "sincronizacao_pendente" ? "sync_pending" : "succeeded",
         lojaId: loja.id,

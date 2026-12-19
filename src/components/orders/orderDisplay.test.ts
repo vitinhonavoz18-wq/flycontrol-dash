@@ -183,7 +183,9 @@ describe("adicionais escondidos dentro do texto do item", () => {
   });
 
   it("mantém a observação intacta quando não tem adicional", () => {
-    expect(notaDoItemSemAdicionais({ notes: "Sem cebola, por favor" })).toBe("Sem cebola, por favor");
+    expect(notaDoItemSemAdicionais({ notes: "Sem cebola, por favor" })).toBe(
+      "Sem cebola, por favor",
+    );
   });
 });
 
@@ -195,9 +197,48 @@ describe("resumo dos itens para o card do Kanban", () => {
         { product_name: "Coca-Cola", quantity: 1 },
       ]),
     ).toEqual([
-      { nome: "Açaí 250ml", qtd: 2, adicionais: ["Granola"] },
-      { nome: "Coca-Cola", qtd: 1, adicionais: [] },
+      { nome: "Açaí 250ml", qtd: 2, adicionais: ["Granola"], detalhes: [] },
+      { nome: "Coca-Cola", qtd: 1, adicionais: [], detalhes: [] },
     ]);
+  });
+
+  it("item montado no fluxo do nicho mostra cada escolha, legível para a cozinha", () => {
+    const montagem = {
+      versao: 1 as const,
+      nicho: "acai" as const,
+      produto_id: "p",
+      produto: "Açaí",
+      linhas: [
+        { etapa: "tamanho", titulo: "Tamanho do copo", texto: "500 ml", preco_centavos: 0 },
+        {
+          etapa: "acompanhamentos",
+          titulo: "Acompanhamentos incluídos",
+          texto: "Granola, Banana",
+          preco_centavos: 0,
+        },
+        {
+          etapa: "adicionais",
+          titulo: "Adicionais pagos",
+          texto: "Nutella (+R$ 5,00)",
+          preco_centavos: 500,
+        },
+      ],
+      preco_base_centavos: 1200,
+      preco_unitario_centavos: 1700,
+      quantidade: 1,
+      total_centavos: 1700,
+      peso_aproximado: false,
+      descricao: "AÇAÍ",
+    };
+    const [r] = itemsResumo([
+      { name: "Açaí", qty: 1, notes: "Adicionais (+R$5,00): Nutella", montagem },
+    ]);
+    expect(r.detalhes).toEqual([
+      "Tamanho do copo: 500 ml",
+      "Acompanhamentos incluídos: Granola, Banana",
+      "Adicionais pagos: Nutella (+R$ 5,00)",
+    ]);
+    expect(r.adicionais).toEqual([]);
   });
 
   it("devolve lista vazia quando não é um array", () => {

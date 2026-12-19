@@ -39,6 +39,7 @@ import { AppearanceEditor } from "@/components/store/AppearanceEditor";
 import { MenuTextsEditor } from "@/components/store/MenuTextsEditor";
 import { HeroScheduleEditor } from "@/components/store/HeroScheduleEditor";
 import { StoreAddressField } from "@/components/store/StoreAddressField";
+import { FormaDePedidoSection } from "@/components/store/formaDePedido/FormaDePedidoSection";
 import { layoutPorId } from "@/lib/menu/layouts";
 import {
   COMBOS_INFO,
@@ -807,6 +808,18 @@ function StoreEditor({
         </TabsContent>
 
         <TabsContent value="behavior" className="space-y-6">
+          <FormaDePedidoSection
+            pizzeriaId={pizzeria.id}
+            siteSettings={pizzeria.site_settings}
+            onSalvar={(mudanca) =>
+              // Mesmo caminho das outras configurações: grava no painel e
+              // manda a ficha da loja ao site. `order_flow: null` APAGA a
+              // escolha lá também (ver handleSiteSettingUpdate).
+              handleUpdateMany({
+                site_settings: { ...(pizzeria.site_settings || {}), ...mudanca },
+              })
+            }
+          />
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">

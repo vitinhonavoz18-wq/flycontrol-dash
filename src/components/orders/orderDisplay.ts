@@ -69,17 +69,57 @@ export function notaDoItemSemAdicionais(item: OrderItem | null | undefined): str
   return textoDoItem(item).replace(ADICIONAIS_NO_TEXTO_RE, "").trim();
 }
 
-export type ItemResumo = { nome: string; qtd: number; adicionais: string[] };
+/**
+ * As escolhas de um item montado (pizza do configurador ou montagem do nicho:
+ * açaí, hambúrguer, bolo...), uma por linha, como a cozinha lê:
+ * "Tamanho: 500 ml", "Acompanhamentos: Granola, Banana". Pedido antigo, sem
+ * fotografia, devolve lista vazia — e a tela mostra como sempre mostrou.
+ */
+export function detalhesDaMontagem(item: OrderItem | null | undefined): string[] {
+  const m = item?.montagem;
+  if (m && Array.isArray(m.linhas)) {
+    const linhas = m.linhas
+      .filter((l) => l && typeof l.titulo === "string" && typeof l.texto === "string")
+      .map((l) => `${l.titulo}: ${l.texto}`);
+    if (m.peso_aproximado) linhas.push("Valor aproximado: pode variar na pesagem");
+    return linhas;
+  }
+  const descricao = item?.pizza?.descricao;
+  if (typeof descricao === "string" && descricao.trim()) {
+    return descricao
+      .split("\n")
+      .slice(1)
+      .map((l) => l.replace(/^•\s*/, "").trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+/** O item tem a montagem completa (então adicionais e observação já estão nas linhas). */
+export function temMontagem(item: OrderItem | null | undefined): boolean {
+  return detalhesDaMontagem(item).length > 0;
+}
+
+export type ItemResumo = {
+  nome: string;
+  qtd: number;
+  adicionais: string[];
+  /** Linhas da montagem (tamanho, sabores, acompanhamentos...). */
+  detalhes: string[];
+};
 
 /** Nome, quantidade e adicionais de cada item — pronto para listar num card. */
 export function itemsResumo(items: Order["items"]): ItemResumo[] {
   if (!Array.isArray(items)) return [];
   return (items as OrderItem[]).map((item) => {
     const qtd = Number(item?.qty ?? item?.quantity ?? 1);
+    const detalhes = detalhesDaMontagem(item);
     return {
       nome: item?.product_name || item?.name || item?.title || item?.nome || "Item",
       qtd: Number.isFinite(qtd) && qtd > 0 ? qtd : 1,
-      adicionais: extrairAdicionaisDoItem(item),
+      // Com montagem, os adicionais já aparecem nas linhas dela.
+      adicionais: detalhes.length ? [] : extrairAdicionaisDoItem(item),
+      detalhes,
     };
   });
 }

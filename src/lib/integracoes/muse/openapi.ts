@@ -6,6 +6,7 @@
  * roteador tem o seu `operationId` aqui (ver muse.api.test.ts).
  */
 import { MODELO_DE_CARDAPIO } from "./cardapioMuse";
+import { NICHOS } from "@/lib/site/formaDePedido";
 
 const erro = {
   type: "object",
@@ -43,6 +44,8 @@ const demo = {
   schema: { type: "string", format: "uuid" },
 };
 
+const NICHOS_DA_API = NICHOS;
+
 function json(schema: unknown, exemplo?: unknown) {
   return { "application/json": { schema, ...(exemplo ? { example: exemplo } : {}) } };
 }
@@ -53,14 +56,15 @@ export function OPENAPI_MUSE(baseUrl: string) {
     openapi: "3.1.0",
     info: {
       title: "FlyDelivery — Integração Muse",
-      version: "1.1.0",
+      version: "1.2.0",
       description:
         "API para o agente Muse consultar lojas, preparar demonstrações, convidar lojistas e manter cardápios.\n\n" +
         "- Autenticação: `Authorization: Bearer <FLYDELIVERY_API_KEY>` (nunca na URL).\n" +
         "- Escritas (POST/PATCH) exigem `Idempotency-Key` único por pedido; repetir com o mesmo valor e o mesmo corpo devolve o resultado anterior (cabeçalho `Idempotent-Replayed: true`). Links com token (prévia, convite) só vêm na primeira resposta.\n" +
         '- Dinheiro: todo campo `*_centavos` é inteiro em centavos de real (4990 = R$ 49,90). `preco_texto` aceita o que foi lido no cardápio ("R$ 49,90").\n' +
         "- Estados: `simulacao`, `rascunho`, `aguardando_ativacao`, `salvo_no_painel`, `sincronizacao_pendente`, `enviado_sem_conferencia`, `publicado`, `sem_alteracoes`, `rejeitado`.\n" +
-        "- Capa do cardápio (vídeo ou imagem): leia em `capa` (consultarLoja/buscarLojas); envie o arquivo com enviarMidiaDaCapa (ou passe uma URL pública) e aplique com definirHero.",
+        "- Capa do cardápio (vídeo ou imagem): leia em `capa` (consultarLoja/buscarLojas); envie o arquivo com enviarMidiaDaCapa (ou passe uma URL pública) e aplique com definirHero.\n" +
+        "- Forma de pedido por nicho (pizzaria, açaí, hamburgueria, japonês, restaurante, pastelaria, doceria, bebidas, mercado, farmácia, cafeteria, genérico): leia em `forma_de_pedido` (consultarLoja), veja os modelos em listarFormasDePedido e troque com definirFormaDePedido (dry_run com o impacto; trocar o nicho exige o token da simulação).",
     },
     servers: [{ url: servidor }],
     security: [{ bearer: [] }],
@@ -240,6 +244,42 @@ export function OPENAPI_MUSE(baseUrl: string) {
             },
           },
         },
+        FormaDePedido: {
+          type: "object",
+          description:
+            'Tipo de estabelecimento e forma de pedido: o mesmo de Minha Loja → Comportamento. Loja que nunca escolheu: nicho "generico" e escolhido=false (cardápio como sempre foi).',
+          properties: {
+            nicho: { enum: [...NICHOS_DA_API] },
+            nome: { type: "string" },
+            escolhido: { type: "boolean" },
+            aplicado_em: { type: ["string", "null"], format: "date-time" },
+            origem: { enum: ["painel", "integracao", null] },
+            categorias: {
+              type: "object",
+              additionalProperties: { enum: [...NICHOS_DA_API] },
+              description:
+                "id da categoria → fluxo. Categoria fora da lista (inclusive criada depois) usa o fluxo genérico. Produto nunca some.",
+            },
+            regras: {
+              type: "object",
+              properties: {
+                max_fracoes: { type: "integer", minimum: 1, maximum: 4 },
+                regra_preco_sabores: { enum: ["maior_preco", "media_ponderada"] },
+                peso_minimo_g: { type: "integer" },
+                peso_maximo_g: { type: "integer" },
+                peso_passo_g: { type: "integer" },
+                produtos_por_peso: { type: "array", items: { type: "string" } },
+                lista_rapida: { type: "boolean" },
+              },
+            },
+            ajustes: {
+              type: "object",
+              description:
+                "Por nicho e por etapa: ativa, obrigatoria, min, max (null = sem limite), opcoes [{nome, precoCentavos}], maxCaracteres, antecedenciaHoras.",
+            },
+            versao: { type: ["string", "null"], description: "Use em versao_esperada." },
+          },
+        },
         MidiaDaCapa: {
           type: "object",
           description: "Exatamente um dos dois.",
@@ -366,7 +406,10 @@ export function OPENAPI_MUSE(baseUrl: string) {
                     ok: { const: true },
                     loja: {
                       type: "object",
-                      properties: { capa: { $ref: "#/components/schemas/Capa" } },
+                      properties: {
+                        capa: { $ref: "#/components/schemas/Capa" },
+                        forma_de_pedido: { $ref: "#/components/schemas/FormaDePedido" },
+                      },
                     },
                   },
                 },
@@ -555,6 +598,146 @@ export function OPENAPI_MUSE(baseUrl: string) {
               ),
             },
             "409": { description: "Conflito de versão: nada sobrescrito." },
+            "422": { description: "Campos inválidos (detalhes por campo). Nada gravado." },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/order-flow/models": {
+        get: {
+          operationId: "listarFormasDePedido",
+          summary:
+            "Os 12 modelos de forma de pedido (nichos), com as etapas típicas de cada um. Não altera nada.",
+          description: "Permissão: Ler lojas (stores:read).",
+          responses: {
+            "200": {
+              description: "Modelos.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  modelos: [
+                    {
+                      nicho: "acai",
+                      nome: "Açaí / Sorveteria / Gelateria",
+                      como_o_cliente_pede:
+                        "O cliente escolhe o copo, a base e monta com os acompanhamentos incluídos, adicionais pagos e caldas.",
+                      etapas: [
+                        { id: "tamanho", tipo: "tamanho", obrigatoria: true, min: 1, max: 1 },
+                        {
+                          id: "acompanhamentos",
+                          tipo: "escolha",
+                          obrigatoria: false,
+                          min: 0,
+                          max: 3,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ),
+            },
+            ...respostasPadrao,
+          },
+        },
+      },
+      "/stores/{lojaId}/order-flow": {
+        patch: {
+          operationId: "definirFormaDePedido",
+          summary:
+            "Escolhe o nicho (forma de pedido) da loja, mapeia as categorias e ajusta as regras. dry_run mostra o impacto sem gravar.",
+          description:
+            "Grava o mesmo que Minha Loja → Comportamento → Tipo de estabelecimento e forma de pedido, e publica pela mesma ficha da loja. " +
+            "Permissões: Editar perfil comercial (stores:write); publicar no cardápio online exige também Publicar (menu:publish). " +
+            "Tudo é conferido antes de gravar; com qualquer erro nada é gravado (422 por campo). " +
+            "TROCAR O NICHO (ou o fluxo de uma categoria) exige consentimento: faça antes a simulação (dry_run: true), mostre o impacto ao lojista e reenvie o MESMO pedido, sem dry_run, com `confirmacao` = o token devolvido (vale 30 min, enquanto a loja não mudar). Só ajustar regras do mesmo nicho dispensa o token. " +
+            'nicho "generico" sem categorias em outro fluxo volta a loja ao comportamento de sempre (apaga a escolha). Nenhum produto é apagado, escondido ou tem preço alterado. ' +
+            "Estados: simulacao, sem_alteracoes, salvo_no_painel, aguardando_ativacao, sincronizacao_pendente (retome com POST /stores/{id}/publish), enviado_sem_conferencia, publicado (conferido na ficha devolvida pelo site).",
+          parameters: [loja, idem],
+          requestBody: {
+            required: true,
+            content: json(
+              {
+                type: "object",
+                required: ["nicho"],
+                additionalProperties: false,
+                properties: {
+                  nicho: { enum: [...NICHOS_DA_API] },
+                  categorias: {
+                    type: "object",
+                    additionalProperties: { enum: [...NICHOS_DA_API] },
+                    description:
+                      "Troca a sugestão automática: { id da categoria: nicho }. Ids de consultarCardapio. Omitido = sugestão pelo nome da categoria.",
+                  },
+                  ajustes: {
+                    type: "object",
+                    description: "Substitui os ajustes por etapa. Omitido = mantém os atuais.",
+                  },
+                  regras: {
+                    type: "object",
+                    description:
+                      "Substitui as regras (frações, preço dos sabores, peso). Omitido = mantém.",
+                  },
+                  usar_layout_sugerido: {
+                    type: "boolean",
+                    description:
+                      "Troca também o layout do cardápio pelo do nicho. Padrão: não troca.",
+                  },
+                  versao_esperada: {
+                    type: "string",
+                    description:
+                      "forma_de_pedido.versao lida antes; se a loja mudou, 409 sem gravar.",
+                  },
+                  dry_run: { type: "boolean" },
+                  confirmacao: {
+                    type: "string",
+                    description:
+                      "Token devolvido pelo dry_run. Obrigatório para trocar o nicho/categorias.",
+                  },
+                  publicar: { type: "boolean", default: true },
+                },
+              },
+              { nicho: "pizzaria", versao_esperada: "2026-12-19T18:00:00.000Z", dry_run: true },
+            ),
+          },
+          responses: {
+            "200": {
+              description: "Simulação ou resultado.",
+              content: json(
+                { type: "object" },
+                {
+                  ok: true,
+                  estado: "simulacao",
+                  diferencas: [
+                    { campo: "site_settings.order_flow.nicho", antes: null, depois: "pizzaria" },
+                  ],
+                  impacto: {
+                    nicho_antes: "generico",
+                    nicho_depois: "pizzaria",
+                    categorias: [
+                      {
+                        categoria_id: "c1…",
+                        nome: "Pizzas Salgadas",
+                        produtos: 18,
+                        fluxo_antes: "generico",
+                        fluxo_depois: "pizzaria",
+                        motivo: "O nome combina com Pizzaria / Esfiharia.",
+                      },
+                    ],
+                    produtos_com_fluxo_proprio: 18,
+                    produtos_no_generico: 9,
+                    produtos_removidos: 0,
+                    explicacoes: ["Nenhum produto é apagado, escondido ou tem o preço alterado."],
+                  },
+                  avisos: [],
+                  confirmacao: { token: "…", expira_em_minutos: 30 },
+                },
+              ),
+            },
+            "409": {
+              description:
+                "Conflito de versão, ou `confirmacao_necessaria` (troca de nicho sem o token da simulação). Nada gravado.",
+            },
             "422": { description: "Campos inválidos (detalhes por campo). Nada gravado." },
             ...respostasPadrao,
           },

@@ -130,3 +130,34 @@ describe("FlyDelivery confere a fotografia da pizza ao receber o pedido", () => 
     });
   });
 });
+
+describe("montagens por nicho (açaí, hambúrguer, bolo...)", () => {
+  it("aceita a montagem que fecha a conta e recusa a adulterada", async () => {
+    const { catalogoDasLinhas, fichaDoItem, montarItem, registrarMontagem } =
+      await import("@/lib/site/formaDePedido");
+    const cat = catalogoDasLinhas({
+      categorias: [{ id: "c", name: "Açaí" }],
+      produtos: [{ id: "p", name: "Açaí", category_id: "c", price: 12 }],
+      tamanhos: [],
+      complementos: [{ id: "n", name: "Nutella", extra_type: "adicional", price: 5 }],
+    });
+    const ficha = fichaDoItem(null, "acai", cat.produtos[0], cat);
+    const base = ficha.etapas.find((e) => e.id === "base")!.opcoes_resolvidas[0];
+    const tam = ficha.etapas.find((e) => e.id === "tamanho")!.opcoes_resolvidas[0];
+    const r = montarItem(ficha, {
+      selecoes: { tamanho: [{ id: tam.id }], base: [{ id: base.id }], adicionais: [{ id: "n" }] },
+      quantidade: 2,
+    });
+    expect(r.ok).toBe(true);
+    const montagem = registrarMontagem(ficha, r);
+    const item = { name: "Açaí", unit_price: 17, quantity: 2, total_price: 34, montagem };
+    expect(conferirItensRecebidos({ itens: [item], subtotalEnviado: 34 })).toEqual({
+      ok: true,
+      pizzas: 1,
+    });
+    const barato = { ...item, unit_price: 1, total_price: 2 };
+    expect(conferirItensRecebidos({ itens: [barato], subtotalEnviado: 2 }).ok).toBe(false);
+    const subtotalMenor = conferirItensRecebidos({ itens: [item], subtotalEnviado: 10 });
+    expect(subtotalMenor).toMatchObject({ ok: false, motivo: "subtotal_inconsistente" });
+  });
+});

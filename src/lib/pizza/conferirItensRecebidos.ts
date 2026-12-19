@@ -20,9 +20,17 @@
  *
  * Itens sem fotografia (bebidas, combos, pizzas do formato antigo) passam
  * como antes — exatamente o comportamento de hoje.
+ *
+ * MONTAGENS POR NICHO
+ *
+ * Itens montados no fluxo de um nicho (açaí, hambúrguer, marmita, bolo...)
+ * chegam com a fotografia `item.montagem` (ver `lib/site/formaDePedido.ts`)
+ * e passam pela MESMA conferência: as escolhas somam o preço unitário, o
+ * unitário vezes a quantidade dá o total e o preço do item bate.
  */
 
 import { conferirRegistroDaPizza, reaisParaCentavos, type RegistroDaPizza } from "./motorDePreco";
+import { conferirRegistroDaMontagem, type RegistroDaMontagem } from "@/lib/site/formaDePedido";
 
 export type ProblemaNaPizza = { indice: number; nome: string; erros: string[] };
 
@@ -40,6 +48,12 @@ function temRegistro(item: unknown): item is { pizza: RegistroDaPizza } & Record
   return !!item && typeof item === "object" && !!(item as { pizza?: unknown }).pizza;
 }
 
+function temMontagem(
+  item: unknown,
+): item is { montagem: RegistroDaMontagem } & Record<string, unknown> {
+  return !!item && typeof item === "object" && !!(item as { montagem?: unknown }).montagem;
+}
+
 export function conferirItensRecebidos(args: {
   itens: unknown[];
   subtotalEnviado: unknown;
@@ -48,6 +62,18 @@ export function conferirItensRecebidos(args: {
   let pizzas = 0;
 
   args.itens.forEach((item, indice) => {
+    if (temMontagem(item)) {
+      if (!temRegistro(item)) pizzas += 1;
+      const m = item.montagem;
+      const erros = conferirRegistroDaMontagem(m);
+      if (erros.length === 0) {
+        if (reaisParaCentavos(item.unit_price) !== m.preco_unitario_centavos)
+          erros.push("o preço do item é diferente do preço da montagem");
+        if (Number(item.quantity) !== m.quantidade)
+          erros.push("a quantidade do item é diferente da quantidade da montagem");
+      }
+      if (erros.length > 0) problemas.push({ indice, nome: String(item.name ?? m.produto), erros });
+    }
     if (!temRegistro(item)) return;
     pizzas += 1;
     const r = item.pizza;

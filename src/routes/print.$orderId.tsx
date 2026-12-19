@@ -2,7 +2,11 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeOrderType } from "@/utils/order-utils";
-import { extrairAdicionaisDoItem, notaDoItemSemAdicionais } from "@/components/orders/orderDisplay";
+import {
+  detalhesDaMontagem,
+  extrairAdicionaisDoItem,
+  notaDoItemSemAdicionais,
+} from "@/components/orders/orderDisplay";
 // Só o símbolo, recortado do logo completo: aquele arquivo já vem com
 // "FlyControl" escrito dentro da imagem, e a comanda também escreve o nome
 // embaixo — usar o arquivo inteiro repetiria o nome duas vezes (uma ilegível,
@@ -190,8 +194,12 @@ function Print() {
             // olha os dois formatos, e a observação livre abaixo mostra só o
             // que sobra depois de tirar esse trecho, pra não repetir a mesma
             // informação duas vezes na comanda.
-            const additions = extrairAdicionaisDoItem(it);
-            const notaLivreDoItem = notaDoItemSemAdicionais(it);
+            // Item montado (pizza do configurador ou fluxo do nicho): a
+            // montagem completa, uma escolha por linha. Ela já inclui
+            // adicionais e observação, então os blocos soltos não repetem.
+            const montagem = detalhesDaMontagem(it);
+            const additions = montagem.length ? [] : extrairAdicionaisDoItem(it);
+            const notaLivreDoItem = montagem.length ? "" : notaDoItemSemAdicionais(it);
 
             return (
               <div key={i} className="border-b border-gray-100 pb-2 last:border-0">
@@ -203,8 +211,19 @@ function Print() {
                   <span className="whitespace-nowrap font-bold">{formatCurrency(subtotal)}</span>
                 </div>
 
+                {/* Montagem completa */}
+                {montagem.length > 0 && (
+                  <div className="ml-4 mt-1 space-y-0.5">
+                    {montagem.map((linha: string, idx: number) => (
+                      <div key={idx} className="text-sm leading-tight">
+                        • {linha}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 {/* Detalhes da Pizza */}
-                {allFlavors.length > 0 && (
+                {montagem.length === 0 && allFlavors.length > 0 && (
                   <div className="ml-4 mt-1">
                     <div className="text-xs font-bold uppercase">Sabores:</div>
                     {allFlavors.map((f: string, idx: number) => (
@@ -216,7 +235,7 @@ function Print() {
                 )}
 
                 {/* Borda */}
-                {(it.crust || it.borda) && (
+                {montagem.length === 0 && (it.crust || it.borda) && (
                   <div className="ml-4 mt-1">
                     <span className="text-xs font-bold uppercase">Borda:</span>{" "}
                     <span className="text-sm">{it.crust || it.borda}</span>

@@ -1,4 +1,5 @@
 import type { RegistroDaPizza } from "@/lib/pizza/motorDePreco";
+import type { RegistroDaMontagem } from "@/lib/site/formaDePedido";
 
 export type OrderItem = {
   name?: string;
@@ -30,6 +31,11 @@ export type OrderItem = {
    * do pedido. Pedidos antigos não têm. Ver `lib/pizza/motorDePreco.ts`.
    */
   pizza?: RegistroDaPizza;
+  /**
+   * Fotografia do item montado no fluxo do nicho da loja (açaí, hambúrguer,
+   * marmita, bolo...): cada escolha com o preço. Ver `lib/site/formaDePedido.ts`.
+   */
+  montagem?: RegistroDaMontagem;
 };
 
 export type Order = {

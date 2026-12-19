@@ -23,6 +23,7 @@ import { chaveDoNome } from "./cardapioMuse";
 import { reaisParaCentavos } from "./dinheiro";
 import { ou, type Db } from "./db";
 import { conferirCapaNoSite, type ConferenciaDaCapa } from "./capa";
+import { CHAVE_DA_FORMA } from "@/lib/site/formaDePedido";
 
 export type EntradaDaFila = {
   entity: "category" | "product" | "extra" | "pizza_size" | "restaurant" | "combo";
@@ -41,6 +42,12 @@ export type ResultadoDaFila = {
   publicados: { entity: string; id: string }[];
   /** Capa conferida na ficha que o site devolveu ao gravar a loja. */
   capaNoSite?: ConferenciaDaCapa;
+  /**
+   * A ficha da loja como o site devolveu ao gravar (sem chave nem segredo:
+   * é o próprio registro público da loja). Serve para conferir outras
+   * configurações, como a forma de pedido, sem outra viagem.
+   */
+  fichaNoSite?: Record<string, unknown> | null;
 };
 
 const ORDEM: Record<string, number> = {
@@ -192,6 +199,16 @@ function dadosParaOSite(entity: string, row: any, categoria: any | null): Record
     case "restaurant": {
       const d: Record<string, unknown> = {};
       for (const c of CAMPOS_DO_SITE_DA_LOJA) if (row[c] !== undefined) d[c] = row[c];
+      // Forma de pedido por nicho: só as chaves dela. O site junta
+      // `site_settings` chave por chave com o que já tem, então mandar só
+      // estas não mexe em nenhuma outra configuração da loja. `null` apaga
+      // a escolha lá também (voltar ao genérico).
+      const ss =
+        row.site_settings && typeof row.site_settings === "object" ? row.site_settings : {};
+      d.site_settings = {
+        [CHAVE_DA_FORMA]: ss[CHAVE_DA_FORMA] ?? null,
+        ...(typeof ss.menu_layout === "string" ? { menu_layout: ss.menu_layout } : {}),
+      };
       return d;
     }
     default:
@@ -449,6 +466,8 @@ export async function processarFila(
     }
     if (passo.entity === "restaurant") {
       resultado.capaNoSite = conferirCapaNoSite(row, r.dados as Record<string, any> | undefined);
+      resultado.fichaNoSite =
+        r.dados && typeof r.dados === "object" ? (r.dados as Record<string, unknown>) : null;
     }
     await marcar("done", null);
     resultado.processados += 1;
