@@ -33,7 +33,12 @@ import {
 import { FlyStatusSettings } from "@/components/flystatus/FlyStatusSettings";
 import { PizzeriaPromotion } from "@/components/pizzerias/PizzeriaPromotion";
 import { PizzeriaSelector } from "@/components/pizzerias/PizzeriaSelector";
-import { syncToExternal } from "@/utils/menuSync";
+import { normalizeExternalId, syncToExternal } from "@/utils/menuSync";
+import {
+  carregarMapaDeIdsDoSite,
+  siteSettingsParaOSite,
+} from "@/lib/site/formaDePedidoNoSite";
+import { CHAVE_DA_FORMA } from "@/lib/site/formaDePedido";
 import { CheckoutLayoutPicker } from "@/components/store/CheckoutLayoutPicker";
 import { CardLayoutEditor, type ResultadoDaPublicacao } from "@/components/store/CardLayoutEditor";
 import { publicarLayoutDaLoja, type LayoutDoCard } from "@/lib/site/layoutDoCard";
@@ -42,6 +47,7 @@ import { AppearanceEditor } from "@/components/store/AppearanceEditor";
 import { MenuTextsEditor } from "@/components/store/MenuTextsEditor";
 import { HeroScheduleEditor } from "@/components/store/HeroScheduleEditor";
 import { StoreAddressField } from "@/components/store/StoreAddressField";
+import { FormaDePedidoSection } from "@/components/store/formaDePedido/FormaDePedidoSection";
 import { layoutPorId } from "@/lib/menu/layouts";
 import {
   COMBOS_INFO,
@@ -279,6 +285,15 @@ function StoreEditor({
         );
         setSaving(false);
         return { ok: false, gravouNoPainel: true, erro: "sem ligação com o cardápio online" };
+      }
+
+      // A forma de pedido fala de categorias pelos códigos do PAINEL; o site
+      // conhece as mesmas categorias por outros códigos. Traduz antes de
+      // enviar (ver `formaDePedidoNoSite.ts`).
+      const ss = paraSincronizar.site_settings as Record<string, unknown> | undefined;
+      if (ss && typeof ss === "object" && CHAVE_DA_FORMA in ss) {
+        const mapa = await carregarMapaDeIdsDoSite(supabase, pizzeria.id, normalizeExternalId);
+        paraSincronizar.site_settings = siteSettingsParaOSite(ss, mapa);
       }
 
       const syncResult = await syncToExternal({
@@ -880,6 +895,18 @@ function StoreEditor({
         </TabsContent>
 
         <TabsContent value="behavior" className="space-y-6">
+          <FormaDePedidoSection
+            pizzeriaId={pizzeria.id}
+            siteSettings={pizzeria.site_settings}
+            onSalvar={(mudanca) =>
+              // Mesmo caminho das outras configurações: grava no painel e
+              // manda a ficha da loja ao site. `order_flow: null` APAGA a
+              // escolha lá também (ver handleSiteSettingUpdate).
+              handleUpdateMany({
+                site_settings: { ...(pizzeria.site_settings || {}), ...mudanca },
+              })
+            }
+          />
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">

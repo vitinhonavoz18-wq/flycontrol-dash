@@ -458,7 +458,7 @@ describe("syncToExternal — código de bebida vindo do site (sf_drink_)", () =>
     });
 
     expect(result.success).toBe(true);
-    expect(fetchMock.mock.calls[0][0]).toBe(
+    expect((fetchMock.mock.calls[0] as unknown[])[0]).toBe(
       "https://conectfly.com.br/api/menu-sync/beverage/abc-123",
     );
   });

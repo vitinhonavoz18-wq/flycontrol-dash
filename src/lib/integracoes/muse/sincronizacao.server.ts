@@ -24,6 +24,12 @@ import { chaveDoNome } from "./cardapioMuse";
 import { reaisParaCentavos } from "./dinheiro";
 import { ou, type Db } from "./db";
 import { conferirCapaNoSite, type ConferenciaDaCapa } from "./capa";
+import { CHAVE_DA_FORMA, lerFormaDePedido } from "@/lib/site/formaDePedido";
+import {
+  carregarMapaDeIdsDoSite,
+  formaParaOSite,
+  type MapaDeIdsDoSite,
+} from "@/lib/site/formaDePedidoNoSite";
 import {
   conferirLayoutNoSite,
   lerLayoutDoCard,
@@ -54,6 +60,14 @@ export type ResultadoDaFila = {
   ignorados: { entidade: string; id: string; nome: string | null; motivo: string }[];
   /** Capa conferida na ficha que o site devolveu ao gravar a loja. */
   capaNoSite?: ConferenciaDaCapa;
+  /**
+   * A ficha da loja como o site devolveu ao gravar (sem chave nem segredo:
+   * é o próprio registro público da loja). Serve para conferir outras
+   * configurações, como a forma de pedido, sem outra viagem.
+   */
+  fichaNoSite?: Record<string, unknown> | null;
+  /** Códigos do painel → do site, usados ao enviar a forma de pedido. */
+  mapaDoSite?: MapaDeIdsDoSite;
   /** Layout dos cards conferido na mesma ficha. */
   layoutNoSite?: ConferenciaDoLayout;
 };
@@ -178,7 +192,12 @@ function tipoNoSite(entity: string, row: any): string {
   return row.product_type === "beverage" ? "beverage" : "standard";
 }
 
-function dadosParaOSite(entity: string, row: any, categoria: any | null): Record<string, unknown> {
+function dadosParaOSite(
+  entity: string,
+  row: any,
+  categoria: any | null,
+  mapa?: MapaDeIdsDoSite,
+): Record<string, unknown> {
   switch (entity) {
     case "category":
       return {
@@ -213,6 +232,17 @@ function dadosParaOSite(entity: string, row: any, categoria: any | null): Record
     case "restaurant": {
       const d: Record<string, unknown> = {};
       for (const c of CAMPOS_DO_SITE_DA_LOJA) if (row[c] !== undefined) d[c] = row[c];
+      // `site_settings` vai inteiro (o layout dos cards depende disso; o
+      // rascunho é retirado no envio). A forma de pedido vai com os códigos
+      // de categoria e produto traduzidos para os do site, e sempre presente:
+      // `null` apaga a escolha lá também (voltar ao genérico).
+      const ss =
+        row.site_settings && typeof row.site_settings === "object" ? row.site_settings : {};
+      const forma = lerFormaDePedido(ss);
+      d.site_settings = {
+        ...ss,
+        [CHAVE_DA_FORMA]: forma && mapa ? formaParaOSite(forma, mapa) : (forma ?? null),
+      };
       return d;
     }
     default:
@@ -285,6 +315,7 @@ export async function processarFila(
 ): Promise<ResultadoDaFila> {
   const agora = opcoes.agora ?? (() => Date.now());
   const fim = agora() + (opcoes.prazoMs ?? 20_000);
+  let mapaDoSite: MapaDeIdsDoSite | undefined;
   const resultado: ResultadoDaFila = {
     estadoDoSite: "ok",
     processados: 0,
@@ -481,7 +512,14 @@ export async function processarFila(
       data:
         acao === "status"
           ? { value: passo.entity === "product" ? visivel(row) : row.active !== false }
-          : dadosParaOSite(passo.entity, row, categoria),
+          : dadosParaOSite(
+              passo.entity,
+              row,
+              categoria,
+              passo.entity === "restaurant"
+                ? (mapaDoSite ??= await carregarMapaDeIdsDoSite(db, lojaId, normalizeExternalId))
+                : undefined,
+            ),
       pizzeriaSlug: lojaComSite.slug,
       pizzeriaApiKey: lojaComSite.api_key,
       syncEndpoint: lojaComSite.sync_endpoint,
@@ -528,6 +566,9 @@ export async function processarFila(
     }
     if (passo.entity === "restaurant") {
       resultado.capaNoSite = conferirCapaNoSite(row, r.dados as Record<string, any> | undefined);
+      resultado.mapaDoSite = mapaDoSite;
+      resultado.fichaNoSite =
+        r.dados && typeof r.dados === "object" ? (r.dados as Record<string, unknown>) : null;
       resultado.layoutNoSite = conferirLayoutNoSite(
         lerLayoutDoCard(row.site_settings?.card_layout),
         r.dados,

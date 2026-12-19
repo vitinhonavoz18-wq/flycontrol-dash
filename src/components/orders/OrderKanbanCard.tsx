@@ -123,6 +123,11 @@ export function OrderCardContent({
                   + {it.adicionais.join(", ")}
                 </p>
               )}
+              {it.detalhes.map((d, i) => (
+                <p key={i} className="mt-0.5 break-words pl-3 text-muted-foreground">
+                  {d}
+                </p>
+              ))}
             </li>
           ))}
         </ul>

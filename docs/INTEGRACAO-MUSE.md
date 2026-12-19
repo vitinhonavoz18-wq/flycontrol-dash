@@ -344,6 +344,67 @@ comercial** (`stores:write`); para aparecer no cardápio online, também
 
 ---
 
+### "Na Pituba, o cliente tem que montar a pizza por tamanho e sabores"
+
+A **forma de pedido por nicho** é a mesma da seção **Minha Loja →
+Comportamento → Tipo de estabelecimento e forma de pedido**: a chave
+`order_flow` dentro das configurações da loja, enviada ao site pela mesma
+ficha da loja. Permissão: **Editar perfil comercial** (`stores:write`); para
+chegar ao cardápio online, também **Publicar** (`menu:publish`).
+
+Os nichos: `pizzaria`, `acai`, `hamburgueria`, `japones`, `restaurante`,
+`pastelaria`, `doceria`, `bebidas`, `mercado`, `farmacia`, `cafeteria`,
+`generico`. As etapas de cada um: `GET /order-flow/models`
+(listarFormasDePedido).
+
+1. Ler o estado atual: `GET /stores/{id}` → campo `forma_de_pedido`
+   (`nicho`, `escolhido`, `categorias`, `regras`, `ajustes`, `versao`). Loja
+   que nunca escolheu: `nicho: "generico"`, `escolhido: false` — e o
+   cardápio dela funciona exatamente como sempre.
+2. **Simular (obrigatório para trocar o nicho):** `PATCH /stores/{id}/order-flow`
+   com `Idempotency-Key`:
+
+```json
+{
+  "nicho": "pizzaria",
+  "versao_esperada": "<forma_de_pedido.versao lida no passo 1>",
+  "dry_run": true
+}
+```
+
+   A resposta traz o `impacto`: para que fluxo vai cada categoria (antes e
+   depois, com o motivo), quantos produtos ganham fluxo próprio, quantos
+   ficam no genérico e `produtos_removidos: 0` — sempre zero, nenhum produto
+   é apagado, escondido ou tem preço alterado. Traz também
+   `confirmacao.token` (vale 30 minutos). **Mostre o impacto ao lojista.**
+3. Aplicar: repetir **o mesmo pedido**, sem `dry_run`, com
+   `"confirmacao": "<token>"`. Sem o token (ou se a loja mudou nesse meio
+   tempo) volta `409 confirmacao_necessaria` e nada é gravado. É o "vi a
+   prévia e confirmo" da tela do painel.
+   - `categorias`: `{ "<id da categoria>": "<nicho>" }` troca a sugestão
+     automática (ids de consultarCardapio). Ex.: mandar o açaí de uma
+     pizzaria para o fluxo genérico.
+   - `regras`: frações da pizza (`max_fracoes` 1 a 4), preço pelo maior
+     sabor ou pela média (`regra_preco_sabores`), peso mínimo/máximo/passo e
+     `produtos_por_peso`.
+   - `ajustes`: por nicho e etapa — ligar/desligar, obrigatória, mínimo,
+     máximo, opções com preço em centavos. A receita da farmácia **nunca**
+     pode ser obrigatória.
+   - `usar_layout_sugerido: true` troca também o layout do cardápio.
+   - Só ajustar regras/ajustes do **mesmo** nicho dispensa o token.
+   - `{"nicho": "generico"}` (sem categorias em outro fluxo) volta a loja ao
+     comportamento de sempre e apaga a escolha também no site.
+4. Resposta: `estado: "publicado"` só depois de conferir a forma na ficha que
+   o site devolve (`publicacao.forma_no_site.nivel = "completa"`). Se o site
+   estiver fora: `sincronizacao_pendente` → `POST /stores/{id}/publish`.
+
+> Contrato: versão **1.3.0** (só acréscimos). Os códigos de categoria e de
+> produto são sempre os do painel; o envio ao site os traduz para os códigos
+> de lá. Quem desenha as etapas para o cliente final é o SiteCreatorFly (ver
+> `docs/FORMA-DE-PEDIDO-POR-NICHO.md`).
+
+---
+
 ## 6. Implantação
 
 1. **Banco:** a migração `supabase/migrations/20261221120000_integracao_muse.sql`
@@ -388,3 +449,6 @@ comercial** (`stores:write`); para aparecer no cardápio online, também
   publicar e conferir — usado pelo painel e pela integração),
   `src/components/store/CardLayoutEditor.tsx` (o editor) e
   `layout.cenarios.test.ts`. No site: `conectfly/src/lib/site/layoutDoCard.ts`.
+- Forma de pedido por nicho: `formaDePedido.ts` (planejamento, impacto,
+  conferência no site) e `formaDePedido.cenarios.test.ts`; as regras e o motor
+  de montagem ficam em `src/lib/site/formaDePedido.ts`.

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { detalhesDaMontagem } from "@/components/orders/orderDisplay";
 import { crm } from "@/lib/crm/db";
 import { emReais } from "@/lib/crm/ferramentas";
 import { situacaoValida, frasePara, emAndamento, FALA_DO_CLIENTE } from "@/lib/crm/pedidoStatus";
@@ -64,7 +65,13 @@ export const Route = createFileRoute("/api/crm/order-status")({
               em_andamento: emAndamento(p.status),
               total: emReais(Math.round(Number(p.total ?? 0) * 100)),
               feito_em: p.created_at as string,
-              itens: itens.map((i) => `${i.quantity ?? 1}x ${i.name ?? i.product_name ?? "item"}`),
+              // Item montado (açaí, pizza, bolo...): as escolhas vão junto,
+              // para o cliente conferir o que pediu.
+              itens: itens.map((i) => {
+                const linha = `${i.quantity ?? 1}x ${i.name ?? i.product_name ?? "item"}`;
+                const detalhes = detalhesDaMontagem(i as never);
+                return detalhes.length ? `${linha} (${detalhes.join("; ")})` : linha;
+              }),
             };
           });
 

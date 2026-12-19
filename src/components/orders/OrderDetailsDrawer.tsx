@@ -21,6 +21,7 @@ import {
   formatSource,
   getOrderTypeLabel,
   notaDoItemSemAdicionais,
+  detalhesDaMontagem,
 } from "./orderDisplay";
 import { ORDER_COLUMNS, canMoveOrder, getStatusLabel, type MoveTarget } from "./orderStatusConfig";
 
@@ -103,8 +104,11 @@ export function OrderDetailsDrawer({
             </h4>
             <ul className="space-y-2">
               {items.map((item, index) => {
-                const adicionais = extrairAdicionaisDoItem(item);
-                const notaLivre = notaDoItemSemAdicionais(item);
+                // Item montado (pizza ou fluxo do nicho): as linhas da montagem
+                // já trazem adicionais e observação — não repetir embaixo.
+                const detalhes = detalhesDaMontagem(item);
+                const adicionais = detalhes.length ? [] : extrairAdicionaisDoItem(item);
+                const notaLivre = detalhes.length ? "" : notaDoItemSemAdicionais(item);
                 return (
                   <li key={index} className="space-y-0.5">
                     <div className="flex justify-between gap-2">
@@ -115,6 +119,11 @@ export function OrderDetailsDrawer({
                         {formatBRL(getItemPrice(item))}
                       </span>
                     </div>
+                    {detalhes.map((d, i) => (
+                      <p key={i} className="break-words pl-4 text-[11px] text-foreground/80">
+                        {d}
+                      </p>
+                    ))}
                     {adicionais.length > 0 && (
                       <p className="pl-4 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                         Adicionais: {adicionais.join(", ")}
