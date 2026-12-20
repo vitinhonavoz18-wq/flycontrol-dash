@@ -26,6 +26,11 @@ export type SiteFalso = {
    * pública do site faz. Desligado = como a /api/menu-sync de hoje, que não traz.
    */
   leituraComImagem: boolean;
+  /**
+   * A leitura por /api/menu-sync responde com este código (ex.: 403), como
+   * quando a chave se perde num redirecionamento. As gravações continuam.
+   */
+  leituraPrincipalFalha: number;
   chamadas: { metodo: string; caminho: string }[];
   fetch: typeof fetch;
   loja: (apiKey: string) => Loja;
@@ -40,12 +45,68 @@ export function criarSiteFalso(): SiteFalso {
     fora: 0,
     perderProximaResposta: false,
     leituraComImagem: false,
+    leituraPrincipalFalha: 0,
     chamadas: [],
     loja: (k) => lojas.get(k)!,
     fetch: (async (input: any, init?: any) => {
       const url = new URL(String(input));
       const metodo = String(init?.method ?? "GET").toUpperCase();
       site.chamadas.push({ metodo, caminho: url.pathname });
+      // Porta reserva: /api/public/menu-sync/<loja>/<token>, senha no endereço
+      // (token = "tok-<loja>"). Formato da resposta igual ao do site real.
+      const porToken = url.pathname.match(/^\/api\/public\/menu-sync\/([^/]+)\/([^/]+)$/);
+      if (url.origin === new URL(ENDPOINT_FALSO).origin && porToken && metodo === "GET") {
+        const [, slug, token] = porToken;
+        const l = [...lojas.values()].find((x) => x.slug === slug);
+        const resp = (st: number, b: unknown) =>
+          new Response(JSON.stringify(b), {
+            status: st,
+            headers: { "content-type": "application/json" },
+          });
+        if (!l) return resp(404, { success: false, error: "restaurant_not_found" });
+        if (token !== `tok-${slug}`)
+          return resp(403, { success: false, error: "invalid_sync_token" });
+        const cat = (cid: string) => l.categories.find((c) => c.id === cid);
+        const ehExtra = (i: Item, nome: string) =>
+          (cat(i.category_id)?.name ?? "").toLowerCase().includes(nome);
+        return resp(200, {
+          success: true,
+          restaurant: { slug },
+          menu: {
+            categories: l.categories.map((c) => ({
+              id: c.id,
+              name: c.name,
+              image_url: c.image_url || "",
+              active: c.is_active,
+            })),
+            products: l.items.map((i) => ({
+              id: i.id,
+              category_id: i.category_id,
+              name: i.name,
+              price: i.price,
+              active: i.is_active,
+            })),
+            drinks: l.beverages.map((b) => ({
+              id: b.id,
+              name: b.name,
+              price: b.price,
+              active: b.is_active,
+            })),
+            borders: l.items
+              .filter((i) => ehExtra(i, "borda"))
+              .map((i) => ({ id: i.id, name: i.name, price: i.price, active: i.is_active })),
+            addons: l.items
+              .filter((i) => ehExtra(i, "adiciona"))
+              .map((i) => ({
+                id: i.id,
+                name: i.name,
+                price: i.price,
+                active: i.is_active,
+                image_url: i.image_url ?? null,
+              })),
+          },
+        });
+      }
       if (!url.href.startsWith(ENDPOINT_FALSO)) return new Response("not found", { status: 404 });
       if (site.fora > 0) {
         site.fora -= 1;
@@ -68,6 +129,9 @@ export function criarSiteFalso(): SiteFalso {
         .split("/")
         .filter(Boolean);
       const [tipo, id] = partes;
+      if (metodo === "GET" && !tipo && site.leituraPrincipalFalha) {
+        return json(site.leituraPrincipalFalha, { success: false, error: "Invalid API Key" });
+      }
       if (metodo === "GET" && !tipo) {
         const cat = (cid: string) => loja.categories.find((c) => c.id === cid);
         const ehExtra = (i: Item, nome: string) =>
@@ -172,7 +236,7 @@ export function criarSiteFalso(): SiteFalso {
         resposta = json(200, { success: true, data: { ...loja.restaurant } });
       } else if (metodo === "PUT" || metodo === "PATCH") {
         const alvo = tabela(tipo).find((x) => x.id === id);
-        if (!alvo) return json(404, { success: false, error: "not found" });
+        if (!alvo) return json(404, { success: false, error: "Record not found or unauthorized" });
         const d = mapear(corpo);
         if (tipo === "border" || tipo === "additional") delete d.category_id;
         Object.assign(alvo, d);
