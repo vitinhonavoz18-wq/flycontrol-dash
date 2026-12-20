@@ -49,3 +49,36 @@ describe("forma de pedido traduzida para os códigos do site", () => {
     });
   });
 });
+
+describe("leitura dos códigos do site falhou", () => {
+  it("a forma não vai no envio (a do site continua valendo), mas o resto vai", async () => {
+    const { carregarMapaDeIdsDoSite } = await import("./formaDePedidoNoSite");
+    const falha = {
+      from: () => ({
+        select: () => ({ eq: async () => ({ data: null, error: { message: "timeout" } }) }),
+      }),
+    };
+    const mapaQueFalhou = await carregarMapaDeIdsDoSite(falha, "loja");
+    expect(mapaQueFalhou).toBeNull();
+    const quebra = {
+      from: () => {
+        throw new Error("rede");
+      },
+    };
+    expect(await carregarMapaDeIdsDoSite(quebra, "loja")).toBeNull();
+
+    const r = siteSettingsParaOSite({ entry_mode: "direct", [CHAVE_DA_FORMA]: forma }, null);
+    expect(r).toEqual({ entry_mode: "direct" });
+    // Voltar ao genérico (null) continua apagando, mesmo sem o mapa.
+    expect(siteSettingsParaOSite({ [CHAVE_DA_FORMA]: null }, null)).toEqual({
+      [CHAVE_DA_FORMA]: null,
+    });
+  });
+
+  it("Muse não diz 'publicado' quando a forma não foi enviada", async () => {
+    const { conferirFormaNoSite } = await import("@/lib/integracoes/muse/formaDePedido");
+    const painel = { site_settings: { [CHAVE_DA_FORMA]: forma } };
+    const r = conferirFormaNoSite(painel, { site_settings: {} }, null);
+    expect(r.divergencias[0]).toMatch(/não foi enviada/);
+  });
+});

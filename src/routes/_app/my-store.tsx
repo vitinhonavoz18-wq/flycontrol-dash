@@ -292,8 +292,14 @@ function StoreEditor({
       // enviar (ver `formaDePedidoNoSite.ts`).
       const ss = paraSincronizar.site_settings as Record<string, unknown> | undefined;
       if (ss && typeof ss === "object" && CHAVE_DA_FORMA in ss) {
+        // Se a leitura falhar, a forma fica de fora deste envio (a que já
+        // está no site continua valendo) e o lojista é avisado.
         const mapa = await carregarMapaDeIdsDoSite(supabase, pizzeria.id, normalizeExternalId);
         paraSincronizar.site_settings = siteSettingsParaOSite(ss, mapa);
+        if (!mapa && ss[CHAVE_DA_FORMA])
+          avisar.error(
+            "A forma de pedido foi salva no painel, mas não foi enviada ao cardápio online agora. Salve de novo em instantes.",
+          );
       }
 
       const syncResult = await syncToExternal({

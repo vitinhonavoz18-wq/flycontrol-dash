@@ -27,7 +27,7 @@ import { conferirCapaNoSite, type ConferenciaDaCapa } from "./capa";
 import { CHAVE_DA_FORMA, lerFormaDePedido } from "@/lib/site/formaDePedido";
 import {
   carregarMapaDeIdsDoSite,
-  formaParaOSite,
+  siteSettingsParaOSite,
   type MapaDeIdsDoSite,
 } from "@/lib/site/formaDePedidoNoSite";
 import {
@@ -67,7 +67,7 @@ export type ResultadoDaFila = {
    */
   fichaNoSite?: Record<string, unknown> | null;
   /** Códigos do painel → do site, usados ao enviar a forma de pedido. */
-  mapaDoSite?: MapaDeIdsDoSite;
+  mapaDoSite?: MapaDeIdsDoSite | null;
   /** Layout dos cards conferido na mesma ficha. */
   layoutNoSite?: ConferenciaDoLayout;
 };
@@ -196,7 +196,7 @@ function dadosParaOSite(
   entity: string,
   row: any,
   categoria: any | null,
-  mapa?: MapaDeIdsDoSite,
+  mapa?: MapaDeIdsDoSite | null,
 ): Record<string, unknown> {
   switch (entity) {
     case "category":
@@ -239,10 +239,12 @@ function dadosParaOSite(
       const ss =
         row.site_settings && typeof row.site_settings === "object" ? row.site_settings : {};
       const forma = lerFormaDePedido(ss);
-      d.site_settings = {
-        ...ss,
-        [CHAVE_DA_FORMA]: forma && mapa ? formaParaOSite(forma, mapa) : (forma ?? null),
-      };
+      // Sem o mapa (leitura falhou), a forma fica de fora: a que já está no
+      // site continua valendo. Ver `siteSettingsParaOSite`.
+      d.site_settings = siteSettingsParaOSite(
+        { ...ss, [CHAVE_DA_FORMA]: forma ?? null },
+        mapa ?? null,
+      );
       return d;
     }
     default:
@@ -315,7 +317,7 @@ export async function processarFila(
 ): Promise<ResultadoDaFila> {
   const agora = opcoes.agora ?? (() => Date.now());
   const fim = agora() + (opcoes.prazoMs ?? 20_000);
-  let mapaDoSite: MapaDeIdsDoSite | undefined;
+  let mapaDoSite: MapaDeIdsDoSite | null | undefined;
   const resultado: ResultadoDaFila = {
     estadoDoSite: "ok",
     processados: 0,
