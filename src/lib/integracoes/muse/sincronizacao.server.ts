@@ -148,33 +148,67 @@ function ehRest(endpoint: string): boolean {
 /** Lê o cardápio como o SITE tem agora. `null` se não der para ler. */
 export async function lerCardapioDoSite(loja: Loja): Promise<Record<string, any[]> | null> {
   if (!loja.sync_endpoint || !ehRest(loja.sync_endpoint)) return null;
+  // 1ª porta: /api/menu-sync, com a chave da loja no cabeçalho.
   const url = `${deriveRestBase(loja.sync_endpoint)}?slug=${encodeURIComponent(loja.slug)}`;
+  const principal = await lerJson(url, {
+    Accept: "application/json",
+    "x-api-key": loja.api_key,
+    Authorization: `Bearer ${loja.api_key}`,
+  });
+  if (principal) return normalizarLeitura(principal);
+  // 2ª porta: o próprio endereço de sincronização da loja
+  // (/api/public/menu-sync/<loja>/<token>). A senha vai no endereço, então
+  // nenhum redirecionamento de domínio consegue "perder" a autorização no
+  // caminho — é como a senha do estacionamento impressa no próprio ticket.
+  if (/\/api\/public\/menu-sync\/[^/]+\/[^/]+\/?$/i.test(new URL(loja.sync_endpoint).pathname)) {
+    const reserva = await lerJson(loja.sync_endpoint, { Accept: "application/json" });
+    if (reserva) return normalizarLeitura(reserva);
+  }
+  return null;
+}
+
+async function lerJson(url: string, headers: Record<string, string>): Promise<any | null> {
   try {
-    const r = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        "x-api-key": loja.api_key,
-        Authorization: `Bearer ${loja.api_key}`,
-      },
-      signal: AbortSignal.timeout(12_000),
-    });
-    if (!r.ok) return null;
+    const r = await fetch(url, { method: "GET", headers, signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) {
+      // Fica no registro do servidor o porquê (antes falhava calado).
+      console.warn("[muse] leitura do site falhou", new URL(url).pathname, r.status, r.redirected);
+      return null;
+    }
     const j = (await r.json()) as any;
-    if (!j || j.success === false) return null;
-    const raiz = j.menu && typeof j.menu === "object" ? { ...j, ...j.menu } : j;
-    const lista = (k: string) => (Array.isArray(raiz[k]) ? raiz[k] : []);
-    return {
-      categories: lista("categories"),
-      products: lista("products"),
-      beverages: lista("beverages"),
-      borders: lista("borders"),
-      additionals: lista("additionals"),
-      combos: lista("combos"),
-    };
-  } catch {
+    if (!j || j.success === false) {
+      console.warn("[muse] leitura do site recusada", new URL(url).pathname, j?.error);
+      return null;
+    }
+    return j;
+  } catch (e) {
+    console.warn(
+      "[muse] leitura do site sem resposta",
+      new URL(url).pathname,
+      e instanceof Error ? e.message : String(e),
+    );
     return null;
   }
+}
+
+/** As duas portas do site respondem com nomes um pouco diferentes; aqui vira um formato só. */
+function normalizarLeitura(j: any): Record<string, any[]> {
+  const raiz = j.menu && typeof j.menu === "object" ? { ...j, ...j.menu } : j;
+  const lista = (...ks: string[]) => {
+    for (const k of ks) if (Array.isArray(raiz[k])) return raiz[k];
+    return [];
+  };
+  return {
+    categories: lista("categories"),
+    products: lista("products"),
+    beverages: lista("beverages", "drinks"),
+    borders: lista("borders"),
+    additionals: lista("additionals", "addons"),
+    combos: lista("combos"),
+    // A porta reserva não traz combos: sem esta marca, todo combo pareceria
+    // "não encontrado no site". Com ela, o combo fica como não conferido.
+    ...(Array.isArray(raiz.combos) ? {} : { semCombos: [] }),
+  };
 }
 
 function visivel(row: any): boolean {
@@ -504,28 +538,55 @@ export async function processarFila(
     }
 
     const tipo = tipoNoSite(passo.entity, row);
-    const r = await syncToExternal({
-      type: tipo,
-      action: acao,
-      id: row.id,
-      externalId,
-      data:
-        acao === "status"
-          ? { value: passo.entity === "product" ? visivel(row) : row.active !== false }
-          : dadosParaOSite(
-              passo.entity,
-              row,
-              categoria,
-              passo.entity === "restaurant"
-                ? (mapaDoSite ??= await carregarMapaDeIdsDoSite(db, lojaId, normalizeExternalId))
-                : undefined,
-            ),
-      pizzeriaSlug: lojaComSite.slug,
-      pizzeriaApiKey: lojaComSite.api_key,
-      syncEndpoint: lojaComSite.sync_endpoint,
-      silencioso: true,
-      repetirEmFalhaDeRede: acao !== "create",
-    });
+    const enviar = async () =>
+      syncToExternal({
+        type: tipo,
+        action: acao,
+        id: row.id,
+        externalId,
+        data:
+          acao === "status"
+            ? { value: passo.entity === "product" ? visivel(row) : row.active !== false }
+            : dadosParaOSite(
+                passo.entity,
+                row,
+                categoria,
+                passo.entity === "restaurant"
+                  ? (mapaDoSite ??= await carregarMapaDeIdsDoSite(db, lojaId, normalizeExternalId))
+                  : undefined,
+              ),
+        pizzeriaSlug: lojaComSite.slug,
+        pizzeriaApiKey: lojaComSite.api_key,
+        syncEndpoint: lojaComSite.sync_endpoint,
+        silencioso: true,
+        repetirEmFalhaDeRede: acao !== "create",
+      });
+    let r = await enviar();
+
+    // O painel guardava um código do site para um item que NÃO existe mais
+    // lá (apagado no site, por exemplo). Antes isso virava "endereço não
+    // encontrado (404)" para sempre. Agora o item é posto de volta no site:
+    // primeiro procura um igual que ninguém reivindica (adota), senão cria.
+    // Nada é apagado, e o item do painel continua o mesmo.
+    if (
+      !r.success &&
+      r.registroAusente &&
+      externalId &&
+      passo.entity !== "restaurant" &&
+      passo.entity !== "pizza_size"
+    ) {
+      await carregarReivindicados();
+      reivindicados.delete(String(normalizeExternalId(String(externalId))));
+      // Bebida vai com o próprio id e o site reconhece o reenvio: não precisa
+      // procurar uma igual para adotar.
+      const ehBebida = passo.entity === "product" && row.product_type === "beverage";
+      const existente = ehBebida
+        ? null
+        : adotavel(await lerSite(), passo.entity, row, categoria, reivindicados);
+      externalId = existente ?? undefined;
+      acao = existente ? "update" : "create";
+      r = await enviar();
+    }
 
     if (!r.success) {
       const msg = traduzirErro(r.error);
@@ -659,7 +720,7 @@ export async function verificarNoSite(
       "verificar",
     );
     if (!row) continue;
-    if (it.entity === "pizza_size") {
+    if (it.entity === "pizza_size" || (it.entity === "combo" && site.semCombos)) {
       parcial = true;
       continue;
     }

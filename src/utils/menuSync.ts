@@ -169,9 +169,18 @@ function mapExternalType(type: string, data?: any): MenuType {
   return "product";
 }
 
-export async function syncToExternal(
-  params: SyncParams,
-): Promise<{ success: boolean; externalId?: string; error?: string; dados?: unknown }> {
+export async function syncToExternal(params: SyncParams): Promise<{
+  success: boolean;
+  externalId?: string;
+  error?: string;
+  dados?: unknown;
+  /**
+   * O site respondeu 404 dizendo que o ITEM não existe lá (o endereço está
+   * certo; o item é que sumiu do site). Diferente de "endereço não
+   * encontrado": aqui o site está no ar e o item pode ser posto de volta.
+   */
+  registroAusente?: boolean;
+}> {
   const { type, action, externalId, data, pizzeriaSlug, pizzeriaApiKey, syncEndpoint } = params;
   const log: (...args: unknown[]) => void = params.silencioso ? () => {} : console.log;
 
@@ -310,8 +319,21 @@ export async function syncToExternal(
     log("Status HTTP recebido:", response.status);
 
     if (response.status === 404) {
-      console.error("[SyncExternal] 404 - Endpoint não encontrado");
-      return { success: false, error: "404" };
+      // O site usa 404 para duas coisas: endereço errado e item que não
+      // existe lá. Só o segundo volta em JSON com "Record not found".
+      let registroAusente = false;
+      try {
+        const corpo = (await response.clone().json()) as { error?: unknown } | null;
+        registroAusente = typeof corpo?.error === "string" && /record not found/i.test(corpo.error);
+      } catch {
+        /* resposta sem JSON: endereço errado */
+      }
+      console.error(
+        registroAusente
+          ? "[SyncExternal] 404 - Item não existe no site"
+          : "[SyncExternal] 404 - Endpoint não encontrado",
+      );
+      return { success: false, error: "404", ...(registroAusente ? { registroAusente } : {}) };
     }
     if (response.status === 401 || response.status === 403) {
       console.error("[SyncExternal] 401/403 - Autorização negada");

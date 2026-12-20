@@ -466,3 +466,141 @@ describe("adicional com imagem", () => {
     expect(JSON.stringify(OPENAPI_MUSE(BASE))).toContain("adicional aceita imagem_url");
   });
 });
+
+describe("item que sumiu do site (404 do item, não do endereço)", () => {
+  it("adicional com código antigo do site: volta para o site com a foto, sem 404 e sem duplicar", async () => {
+    // O painel guarda um código do site que não existe mais lá.
+    db.tables.menu_extras.push({
+      id: "canudos",
+      pizzeria_id: ADEGA,
+      name: "Canudos - 10 unidades",
+      price: 2,
+      extra_type: "adicional",
+      active: true,
+      image_url: null,
+      external_id: "codigo-que-sumiu",
+      updated_at: carimbo(),
+    });
+    site.leituraComImagem = true;
+    const chave = await novaChave();
+    const r = await mudar(chave, {
+      alteracoes: [
+        {
+          acao: "alterar",
+          alvo: { nome: "Canudos - 10 unidades", tipo: "adicional" },
+          campos: { imagem_url: IMG_BACON },
+        },
+      ],
+    });
+    expect(r.status).toBe(200);
+    expect(r.corpo.publicacao.falhas).toEqual([]);
+    expect(r.corpo.estado).toBe("publicado");
+    const noSite = remoto().items.filter((i) => i.name === "Canudos - 10 unidades");
+    expect(noSite).toHaveLength(1);
+    expect(noSite[0].image_url).toBe(IMG_BACON);
+    // O item do painel é o mesmo; só o código do site foi atualizado.
+    const painel = db.tables.menu_extras.find((e) => e.id === "canudos")!;
+    expect(painel.external_id).toBe(noSite[0].id);
+    expect(painel.name).toBe("Canudos - 10 unidades");
+  });
+
+  it("se já existe um igual no site sem dono, adota em vez de criar outro", async () => {
+    db.tables.menu_extras.push({
+      id: "canudos",
+      pizzeria_id: ADEGA,
+      name: "Canudos - 10 unidades",
+      price: 2,
+      extra_type: "adicional",
+      active: true,
+      image_url: null,
+      external_id: "codigo-que-sumiu",
+      updated_at: carimbo(),
+    });
+    remoto().items.push({
+      id: "ra-canudos",
+      category_id: "rc-adicionais",
+      name: "Canudos - 10 unidades",
+      price: 2,
+      is_active: true,
+    });
+    (db.tables.integration_sync_queue ??= []).push({
+      id: "fila-canudos",
+      pizzeria_id: ADEGA,
+      entity: "extra",
+      entity_id: "canudos",
+      action: "update",
+      status: "pending",
+      attempts: 0,
+      created_at: "2026-12-19T10:00:00.000Z",
+    });
+    const fila = await processarFila(db as any, ADEGA);
+    expect(fila.pendentes).toBe(0);
+    expect(fila.processados).toBe(1);
+    expect(remoto().items.filter((i) => i.name === "Canudos - 10 unidades")).toHaveLength(1);
+    expect(db.tables.menu_extras.find((e) => e.id === "canudos")!.external_id).toBe("ra-canudos");
+  });
+
+  it("endereço do site errado continua sendo tratado como site fora (não recria nada)", async () => {
+    db.tables.pizzerias[0].sync_endpoint = "https://outro.exemplo/api/menu-sync";
+    (db.tables.integration_sync_queue ??= []).push({
+      id: "fila-bacon",
+      pizzeria_id: ADEGA,
+      entity: "extra",
+      entity_id: "bacon",
+      action: "update",
+      status: "pending",
+      attempts: 0,
+      created_at: "2026-12-19T10:00:00.000Z",
+    });
+    const antes = remoto().items.length;
+    const fila = await processarFila(db as any, ADEGA);
+    expect(fila.estadoDoSite).toBe("indisponivel");
+    expect(fila.pendentes).toBe(1);
+    expect(remoto().items.length).toBe(antes);
+  });
+});
+
+describe("leitura de conferência pela porta reserva", () => {
+  it("se /api/menu-sync recusa a leitura, confere pelo endereço com token da loja", async () => {
+    db.tables.pizzerias[0].sync_endpoint =
+      "https://site.exemplo/api/public/menu-sync/adega-teste/tok-adega-teste";
+    site.leituraPrincipalFalha = 403;
+    const chave = await novaChave();
+    const r = await mudar(chave, {
+      alteracoes: [
+        {
+          acao: "alterar",
+          alvo: { nome: "Bacon extra", tipo: "adicional" },
+          campos: { imagem_url: IMG_BACON },
+        },
+        {
+          acao: "alterar",
+          alvo: { nome: "Bebidas", tipo: "categoria" },
+          campos: { imagem_url: IMG_BEBIDAS },
+        },
+      ],
+    });
+    expect(r.status).toBe(200);
+    expect(r.corpo.estado).toBe("publicado");
+    expect(r.corpo.publicacao.verificacao.nivel).toBe("completa");
+    expect(r.corpo.publicacao.verificacao.divergencias).toEqual([]);
+  });
+
+  it("com as duas portas fechadas, a conferência sai indisponível (não finge)", async () => {
+    db.tables.pizzerias[0].sync_endpoint =
+      "https://site.exemplo/api/public/menu-sync/adega-teste/token-errado";
+    site.leituraPrincipalFalha = 403;
+    const chave = await novaChave();
+    const r = await mudar(chave, {
+      alteracoes: [
+        {
+          acao: "alterar",
+          alvo: { nome: "Bebidas", tipo: "categoria" },
+          campos: { imagem_url: IMG_BEBIDAS },
+        },
+      ],
+    });
+    expect(r.corpo.publicacao.verificacao.nivel).toBe("indisponivel");
+    expect(r.corpo.estado).toBe("sincronizacao_pendente");
+  });
+});
