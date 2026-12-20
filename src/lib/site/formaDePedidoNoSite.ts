@@ -71,26 +71,46 @@ export function formaParaOSite(forma: FormaDePedido, mapa: MapaDeIdsDoSite): For
  * O `site_settings` que vai para o site: igual ao do painel, com a forma de
  * pedido traduzida. Sem a chave, nada muda. Forma ilegível vira `null`
  * (apaga lá), nunca um pacote quebrado.
+ *
+ * Sem o mapa (a leitura dos códigos falhou), a forma NÃO vai: o site guarda
+ * as configurações chave por chave, então a que já está lá continua valendo.
+ * Mandar sem tradução — ou traduzida com um mapa vazio — apagaria o passo a
+ * passo do cardápio sem ninguém perceber.
  */
 export function siteSettingsParaOSite<T extends Record<string, unknown>>(
   ss: T,
-  mapa: MapaDeIdsDoSite,
+  mapa: MapaDeIdsDoSite | null,
 ): T {
   if (!ss || typeof ss !== "object" || !(CHAVE_DA_FORMA in ss)) return ss;
   const forma = lerFormaDePedido(ss);
-  return { ...ss, [CHAVE_DA_FORMA]: forma ? formaParaOSite(forma, mapa) : null };
+  if (!forma) return { ...ss, [CHAVE_DA_FORMA]: null };
+  if (!mapa) {
+    const semForma: Record<string, unknown> = { ...ss };
+    delete semForma[CHAVE_DA_FORMA];
+    return semForma as T;
+  }
+  return { ...ss, [CHAVE_DA_FORMA]: formaParaOSite(forma, mapa) };
 }
 
-/** Lê do banco do painel os códigos do site desta loja. */
+/**
+ * Lê do banco do painel os códigos do site desta loja. `null` quando a
+ * leitura falha — quem chama deixa de enviar a forma em vez de enviá-la
+ * vazia (ver `siteSettingsParaOSite`).
+ */
 export async function carregarMapaDeIdsDoSite(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- cliente do painel ou de serviço
   db: any,
   pizzeriaId: string,
   normalizar?: (externo: string) => string | undefined,
-): Promise<MapaDeIdsDoSite> {
-  const [c, p] = await Promise.all([
-    db.from("menu_categories").select("id, external_id").eq("pizzeria_id", pizzeriaId),
-    db.from("menu_products").select("id, external_id").eq("pizzeria_id", pizzeriaId),
-  ]);
-  return mapaDasLinhas({ categorias: c?.data ?? [], produtos: p?.data ?? [] }, normalizar);
+): Promise<MapaDeIdsDoSite | null> {
+  try {
+    const [c, p] = await Promise.all([
+      db.from("menu_categories").select("id, external_id").eq("pizzeria_id", pizzeriaId),
+      db.from("menu_products").select("id, external_id").eq("pizzeria_id", pizzeriaId),
+    ]);
+    if (!c || !p || c.error || p.error) return null;
+    return mapaDasLinhas({ categorias: c.data ?? [], produtos: p.data ?? [] }, normalizar);
+  } catch {
+    return null;
+  }
 }

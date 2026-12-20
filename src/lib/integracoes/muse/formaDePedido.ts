@@ -299,7 +299,7 @@ export type ConferenciaDaForma = {
 export function conferirFormaNoSite(
   painel: Record<string, any>,
   site: Record<string, any> | null | undefined,
-  mapa?: MapaDeIdsDoSite,
+  mapa?: MapaDeIdsDoSite | null,
 ): ConferenciaDaForma {
   const ss = site?.site_settings;
   if (!site || !ss || typeof ss !== "object")
@@ -310,6 +310,15 @@ export function conferirFormaNoSite(
     };
   // O site guarda a forma com os códigos DELE; compara com a versão traduzida.
   const doPainel = lerFormaDePedido(painel.site_settings);
+  // Sem os códigos do site a forma não foi enviada (ver `siteSettingsParaOSite`):
+  // dizer "publicado" seria mentir.
+  if (doPainel && mapa === null)
+    return {
+      nivel: "completa",
+      divergencias: [
+        "A forma de pedido não foi enviada: não foi possível ler os códigos do site. Tente publicar de novo.",
+      ],
+    };
   const esperado = doPainel && mapa ? formaParaOSite(doPainel, mapa) : doPainel;
   const noSite = lerFormaDePedido(ss);
   const divergencias: string[] = [];
