@@ -50,10 +50,8 @@ jobs:
   migrar:
     runs-on: ubuntu-latest
     steps:
-      - uses: supabase/setup-cli@v1
-
       - name: Conferir se as chaves existem
-        env: GITHUB_TOKEN: ${{ github.token }}
+        env:
           TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SENHA: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
@@ -72,6 +70,8 @@ jobs:
           fi
 
       - uses: supabase/setup-cli@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           version: latest
 
