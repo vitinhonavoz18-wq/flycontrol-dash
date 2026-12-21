@@ -125,7 +125,7 @@ describe("o que a tela diz", () => {
       status: "awaiting_team",
       cycleEnd: null,
     });
-    expect(frase).toContain("R$ 89,90/mês");
+    expect(frase).toContain("R$ 129,90/mês");
     expect(frase).toContain("pausada pela equipe");
     expect(frase).toContain("nada é cobrado antes disso");
   });

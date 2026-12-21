@@ -152,7 +152,7 @@ describe("progresso e estimativa", () => {
     });
     expect(result.percent).toBe(0);
     // Só a mensalidade entra na estimativa — a de tabela, sem informar contrato.
-    expect(result.estimatedTotalCents).toBe(8990);
+    expect(result.estimatedTotalCents).toBe(12990);
     expect(result.nextCycleUnitPriceCents).toBe(0);
   });
 
