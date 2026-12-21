@@ -10,6 +10,7 @@ import { Plus, Pencil, Trash2, GripVertical, Loader2 } from "lucide-react";
 import { syncToExternal } from "@/utils/menuSync";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { ImageUpload } from "@/components/ui/image-upload";
+import { LIMITE_CATEGORIA } from "@/lib/imagem/medidas";
 import type { VocabularioDoCardapio } from "@/lib/menu/vocabulario";
 
 import {
@@ -364,7 +365,12 @@ export function CategoryList({
                 fundo neutro — nada quebra. */}
             <div className="space-y-2">
               <Label>Foto da categoria (opcional)</Label>
-              <ImageUpload value={imageUrl} onChange={setImageUrl} folder="categories" />
+              <ImageUpload
+                value={imageUrl}
+                onChange={setImageUrl}
+                folder="categories"
+                maxDimension={LIMITE_CATEGORIA}
+              />
               <p className="text-xs text-muted-foreground">
                 Aparece no cartão desta categoria no cardápio do cliente.
               </p>
