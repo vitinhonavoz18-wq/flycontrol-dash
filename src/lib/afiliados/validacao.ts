@@ -18,7 +18,7 @@ import {
 } from "@/lib/signup/validation";
 
 /** Versão das regras do programa que a pessoa aceitou ao se cadastrar. */
-export const TERMOS_DO_AFILIADO_VERSAO = "afiliados-2026-12-17";
+export const TERMOS_DO_AFILIADO_VERSAO = "afiliados-2026-12-20";
 
 export type DadosDoCadastroDeAfiliado = {
   nome: string;
@@ -46,6 +46,11 @@ export type RegrasPublicas = {
   dias_de_repasse: number[];
   /** Sobre o que a comissão incide. Ausente em bancos ainda sem esse campo. */
   comissao_base?: BaseDaComissao;
+  /** Promoção do cliente do consultor. Ausente em bancos antigos. */
+  desconto_ligado?: boolean;
+  desconto_bps?: number;
+  /** `null` = em todas as cobranças, enquanto a assinatura estiver ativa. */
+  desconto_cobrancas?: number | null;
 };
 
 export function validarCadastroDeAfiliado(

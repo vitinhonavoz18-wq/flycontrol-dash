@@ -26,6 +26,27 @@ export const BASE_NAS_REGRAS: Record<BaseDaComissao, string> = {
     "tudo o que a loja indicada paga ao FlyDelivery: mensalidade, cobrança por pedido e taxa de adesão, incluindo o primeiro pagamento adiantado do Premium",
 };
 
+/**
+ * A promoção do cliente: desconto na mensalidade do Premium Mensal para
+ * quem assina pelo link do consultor. Só entra no texto quando o banco
+ * diz que está ligada — desligada, os termos não prometem nada.
+ */
+function regraDoDesconto(r: RegrasPublicas | null | undefined): string | null {
+  if (!r?.desconto_ligado || !r.desconto_bps) return null;
+  const percentual = porcentagemDeBps(r.desconto_bps);
+  const duracao =
+    r.desconto_cobrancas == null
+      ? "em todas as renovações, enquanto a assinatura estiver ativa"
+      : r.desconto_cobrancas === 1
+        ? "na primeira cobrança"
+        : `nas primeiras ${r.desconto_cobrancas} cobranças`;
+  return (
+    `Quem assinar o Premium Mensal pelo seu link ganha ${percentual} de desconto na mensalidade, ${duracao}. ` +
+    "O desconto não vale no Premium Anual nem acumula com outra promoção, e acaba se a assinatura for cancelada. " +
+    "Sua comissão sai sobre o valor que a loja de fato pagou, já com o desconto."
+  );
+}
+
 function liberacao(dias: number | null | undefined): string {
   if (!dias) return "A comissão fica disponível assim que o pagamento da loja é confirmado.";
   return `A comissão fica disponível ${dias} ${dias === 1 ? "dia" : "dias"} depois do pagamento da loja.`;
@@ -61,6 +82,8 @@ export function regrasDoPrograma(r: RegrasPublicas | null | undefined): string[]
     `Cada loja fica com um consultor só: vale o primeiro link válido que o dono da loja clicou${prazoDoLink}. Depois disso, a loja não muda de consultor. A única exceção é uma troca feita pela equipe FlyDelivery, com motivo registrado; o que a loja já gerou continua com quem a trouxe.`,
     "Não vale indicar a si mesmo nem uma loja que você administra.",
   ];
+  const desconto = regraDoDesconto(r);
+  if (desconto) regras.push(desconto);
   if (!r || r.aprovacao_manual) {
     regras.push("Todo cadastro de consultor passa por análise da equipe antes de liberar o link.");
   }

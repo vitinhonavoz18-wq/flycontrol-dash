@@ -265,8 +265,9 @@ export async function closeBillingCycle(
   // depois.
   const politicaDoCiclo = politicaPorVersao(typedCycle.cents_policy);
 
-  // Desconto de indicação de consultor no Premium. Nasce desligado: com a
-  // chave desligada o banco responde 0 e a fatura sai com o preço cheio.
+  // Desconto de indicação de consultor no Premium Mensal (30% via link do
+  // consultor). Sem direito — anual, CENTS, preço antigo, sem indicação —
+  // o banco responde 0 e a fatura sai com o preço cheio.
   const referralDiscountBps = await descontoDeIndicacaoDoBanco(db, typedCycle.company_id, planCode);
 
   const totals = calculateCycle({

@@ -247,9 +247,10 @@ export const startPremiumCheckout = createServerFn({ method: "POST" })
         "A tabela de preços está sendo atualizada. Tente novamente em alguns minutos.",
       );
     }
-    // Desconto de indicação de consultor (nasce desligado: o banco responde 0
-    // e o valor fica o preço cheio). Quando ligado, o link da InfinityPay já
-    // sai com o valor descontado, e a intenção guarda quanto foi descontado.
+    // Desconto de indicação de consultor (30% no Premium Mensal via link do
+    // consultor; o banco responde 0 para quem não tem direito e o valor fica
+    // o preço cheio). O link da InfinityPay já sai com o valor descontado, e
+    // a intenção guarda quanto foi descontado.
     const precoCheioCents = Number(version.monthly_fee_cents);
     const descontoBps = await descontoDeIndicacaoDoBanco(db, company.id, target);
     const descontoCents = descontoDeIndicacaoCents(precoCheioCents, descontoBps);

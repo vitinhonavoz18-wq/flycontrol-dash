@@ -47,6 +47,10 @@ type Formulario = {
   diasDeRepasse: string;
   base: BaseDaComissao;
   aprovacaoManual: boolean;
+  descontoLigado: boolean;
+  desconto: string;
+  descontoSempre: boolean;
+  descontoCobrancas: string;
 };
 
 function doBanco(c: ConfiguracoesAdmin): Formulario {
@@ -62,6 +66,11 @@ function doBanco(c: ConfiguracoesAdmin): Formulario {
     diasDeRepasse: diasParaCampo(c.dias_de_repasse ?? []),
     base: c.base,
     aprovacaoManual: c.aprovacao_manual,
+    descontoLigado: c.desconto_ligado ?? false,
+    desconto: bpsParaCampo(c.desconto_bps ?? 3000),
+    descontoSempre: c.desconto_cobrancas == null,
+    descontoCobrancas:
+      c.desconto_cobrancas == null ? "1" : String(c.desconto_cobrancas),
   };
 }
 
@@ -100,6 +109,10 @@ function ConfiguracoesDoPrograma() {
   const saque = reaisParaCentavos(f.saqueMinimo);
   const janela = f.linkSemPrazo ? null : inteiro(f.diasDoLink, 1, 365);
   const diasDeRepasse = diasDoTexto(f.diasDeRepasse);
+  const descontoBps = porcentagemParaBps(f.desconto);
+  const descontoCobrancas = f.descontoSempre
+    ? null
+    : inteiro(f.descontoCobrancas, 1, 999);
 
   const erros = {
     comissao: comissaoBps === null ? "De 0 a 100, com até duas casas (ex.: 15 ou 12,5)." : null,
@@ -109,6 +122,12 @@ function ConfiguracoesDoPrograma() {
     janela: !f.linkSemPrazo && janela === null ? "De 1 a 365 dias." : null,
     repasse:
       diasDeRepasse === null ? "De 1 a 4 dias do mês, cada um de 1 a 28 (ex.: 10, 20)." : null,
+    desconto:
+      descontoBps === null ? "De 0 a 100, com até duas casas (ex.: 30 ou 12,5)." : null,
+    descontoCobrancas:
+      !f.descontoSempre && descontoCobrancas === null
+        ? "Um número de cobranças maior que zero."
+        : null,
   };
   const valido = Object.values(erros).every((e) => e === null);
 
@@ -122,6 +141,9 @@ function ConfiguracoesDoPrograma() {
     base: f.base,
     aprovacaoManual: f.aprovacaoManual,
     diasDeRepasse: diasDeRepasse ?? [],
+    descontoLigado: f.descontoLigado,
+    descontoBps: descontoBps ?? 0,
+    descontoCobrancas,
   };
   const textoDaJanela = (d: number | null) => (d === null ? "sem prazo" : `${d} dias`);
 
@@ -160,6 +182,28 @@ function ConfiguracoesDoPrograma() {
     if (novo.aprovacaoManual !== atual.aprovacao_manual)
       mudancas.push(
         `Aprovação manual: ${atual.aprovacao_manual ? "sim" : "não"} → ${novo.aprovacaoManual ? "sim" : "não"}`,
+      );
+    const textoDoDesconto = (ligado: boolean, bps: number, cobrancas: number | null) =>
+      !ligado
+        ? "desligada"
+        : `${porcentagemDeBps(bps)} no Premium Mensal via consultor, ${
+            cobrancas === null
+              ? "em todas as renovações enquanto a assinatura estiver ativa"
+              : cobrancas === 1
+                ? "só na primeira cobrança"
+                : `nas primeiras ${cobrancas} cobranças`
+          }`;
+    if (
+      novo.descontoLigado !== (atual.desconto_ligado ?? false) ||
+      novo.descontoBps !== (atual.desconto_bps ?? 3000) ||
+      novo.descontoCobrancas !== (atual.desconto_cobrancas ?? null)
+    )
+      mudancas.push(
+        `Promoção do cliente: ${textoDoDesconto(
+          atual.desconto_ligado ?? false,
+          atual.desconto_bps ?? 3000,
+          atual.desconto_cobrancas ?? null,
+        )} → ${textoDoDesconto(novo.descontoLigado, novo.descontoBps, novo.descontoCobrancas)}`,
       );
   }
 
@@ -281,6 +325,83 @@ function ConfiguracoesDoPrograma() {
               Sempre sobre receita efetivamente recebida (fatura paga e confirmada). Desconto da
               fatura é descontado na mesma proporção.
             </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Promoção para o cliente do consultor</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <Label htmlFor="cfg-desconto">Desconto na mensalidade do Premium Mensal</Label>
+              <p className="text-xs text-muted-foreground">
+                Ligado: quem assinar o Premium Mensal pelo link de um consultor paga a
+                mensalidade com desconto. Não vale no Premium Anual, não acumula com outra
+                promoção e não cai sobre assinatura antiga em preço anterior. A comissão do
+                consultor sai sobre o valor já com desconto.
+              </p>
+            </div>
+            <Switch
+              id="cfg-desconto"
+              checked={f.descontoLigado}
+              onCheckedChange={(v) => mudar({ descontoLigado: v })}
+            />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="cfg-desconto-pct">Desconto do cliente (%)</Label>
+              <Input
+                id="cfg-desconto-pct"
+                inputMode="decimal"
+                value={f.desconto}
+                disabled={!f.descontoLigado}
+                onChange={(e) => mudar({ desconto: e.target.value })}
+              />
+              <Erro1 texto={erros.desconto} />
+              <p className="text-xs text-muted-foreground">
+                Ex.: 30% sobre R$ 129,90 faz o cliente pagar R$ 90,93 por mês.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Duração do desconto</Label>
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="desconto-duracao"
+                    checked={f.descontoSempre}
+                    disabled={!f.descontoLigado}
+                    onChange={() => mudar({ descontoSempre: true })}
+                    className="h-4 w-4 accent-[var(--primary)]"
+                  />
+                  Em todas as renovações, enquanto a assinatura estiver ativa
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="desconto-duracao"
+                    checked={!f.descontoSempre}
+                    disabled={!f.descontoLigado}
+                    onChange={() => mudar({ descontoSempre: false })}
+                    className="h-4 w-4 accent-[var(--primary)]"
+                  />
+                  Só nas primeiras
+                  <Input
+                    aria-label="Cobranças com desconto"
+                    inputMode="numeric"
+                    value={f.descontoCobrancas}
+                    disabled={!f.descontoLigado || f.descontoSempre}
+                    onChange={(e) => mudar({ descontoCobrancas: e.target.value })}
+                    className="h-8 w-20"
+                  />
+                  cobranças
+                </label>
+              </div>
+              <Erro1 texto={erros.descontoCobrancas} />
+            </div>
           </div>
         </CardContent>
       </Card>

@@ -16,11 +16,11 @@ import { checkoutAmountCents } from "./checkout";
 import { computeCycleStartAfter } from "./trial";
 
 describe("valores comerciais do Premium (centavos inteiros)", () => {
-  it("Premium Mensal custa R$ 89,90", () => {
-    expect(PLAN_PRICING.premium.cycleFeeCents).toBe(8990);
+  it("Premium Mensal custa R$ 129,90 (preço de lista da contratação direta)", () => {
+    expect(PLAN_PRICING.premium.cycleFeeCents).toBe(12990);
     expect(PLAN_PRICING.premium.billingIntervalMonths).toBe(1);
     expect(PLAN_PRICING.premium.name).toBe("Premium Mensal");
-    expect(formatCents(PLAN_PRICING.premium.cycleFeeCents)).toBe("R$ 89,90");
+    expect(formatCents(PLAN_PRICING.premium.cycleFeeCents)).toBe("R$ 129,90");
   });
 
   it("Premium Anual cobra R$ 598,80 por 12 meses e equivale a R$ 49,90/mês", () => {
@@ -30,10 +30,10 @@ describe("valores comerciais do Premium (centavos inteiros)", () => {
     expect(formatCents(monthlyEquivalentCents("premium_anual"))).toBe("R$ 49,90");
   });
 
-  it("economia de R$ 480,00 frente a 12 x R$ 89,90 e selo de 44,5%", () => {
-    expect(annualSavingsCents()).toBe(48000);
-    expect(formatCents(annualSavingsCents())).toBe("R$ 480,00");
-    expect(annualSavingsPercentLabel()).toBe("44,5%");
+  it("economia de R$ 960,00 frente a 12 x R$ 129,90 e selo de 61,6%", () => {
+    expect(annualSavingsCents()).toBe(96000);
+    expect(formatCents(annualSavingsCents())).toBe("R$ 960,00");
+    expect(annualSavingsPercentLabel()).toBe("61,6%");
   });
 
   it("os dois Premium são vendáveis; o interno de teste continua fora da vitrine", () => {
@@ -44,7 +44,7 @@ describe("valores comerciais do Premium (centavos inteiros)", () => {
 
   it("o checkout do anual cobra o valor integral, não o equivalente mensal", () => {
     expect(checkoutAmountCents("premium_anual")).toBe(59880);
-    expect(checkoutAmountCents("premium")).toBe(8990);
+    expect(checkoutAmountCents("premium")).toBe(12990);
   });
 });
 
@@ -72,8 +72,8 @@ describe("resumo do checkout (transparência)", () => {
     expect(anual.lines.cancel).toContain("basta não pagar");
 
     const mensal = buildCheckoutSummary("premium");
-    expect(mensal.totalTodayCents).toBe(8990);
-    expect(mensal.lines.renewal).toContain("R$ 89,90/mês");
+    expect(mensal.totalTodayCents).toBe(12990);
+    expect(mensal.lines.renewal).toContain("R$ 129,90/mês");
     expect(mensal.lines.notMonthly).toBeNull();
     expect(mensal.monthlyEquivalentCents).toBeNull();
   });

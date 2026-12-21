@@ -66,6 +66,21 @@ function Apresentacao() {
             )}{" "}
             sobre o que ela paga, todo mês em que continuar ativa e pagando.
           </p>
+          {regras?.desconto_ligado && regras.desconto_bps ? (
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/75">
+              E o seu cliente ainda ganha{" "}
+              <strong className="font-semibold text-white">
+                {porcentagemDeBps(regras.desconto_bps)} de desconto na mensalidade do Premium
+                Mensal
+              </strong>
+              {regras.desconto_cobrancas == null
+                ? ", em todas as renovações enquanto a assinatura estiver ativa"
+                : regras.desconto_cobrancas === 1
+                  ? ", na primeira mensalidade"
+                  : `, nas primeiras ${regras.desconto_cobrancas} mensalidades`}
+              , assinando pelo seu link.
+            </p>
+          ) : null}
           <p className="mt-3 max-w-xl text-xs leading-relaxed text-white/40">
             Não existe ganho fixo nem garantido: você recebe uma parte do que as lojas indicadas
             efetivamente pagam. Sem loja pagando, não há comissão.

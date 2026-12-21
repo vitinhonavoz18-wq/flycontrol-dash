@@ -9,7 +9,7 @@
  */
 
 import type { ResumoDoAfiliado } from "./portal";
-import { dataCurta, linkDoAfiliado, reais } from "./validacao";
+import { dataCurta, linkDoAfiliado, porcentagemDeBps, reais } from "./validacao";
 
 type Saldos = Pick<ResumoDoAfiliado, "disponivel_cents" | "pendente_cents" | "solicitado_cents">;
 
@@ -95,16 +95,50 @@ export function previsaoDoMeuRepasse(a: {
   };
 }
 
+/**
+ * O benefício que o consultor pode anunciar ao cliente, com o percentual
+ * vindo do banco. `null` quando a promoção está desligada — aí não se
+ * promete desconto nenhum.
+ */
+export function textoDoBeneficioDoCliente(
+  descontoBps: number | null | undefined,
+  descontoCobrancas?: number | null,
+): string | null {
+  if (!descontoBps || descontoBps <= 0) return null;
+  const duracao =
+    descontoCobrancas == null
+      ? "para sempre, enquanto a assinatura estiver ativa"
+      : descontoCobrancas === 1
+        ? "na primeira mensalidade"
+        : `nas primeiras ${descontoCobrancas} mensalidades`;
+  return `Seu cliente ganha ${porcentagemDeBps(descontoBps)} de desconto na mensalidade do Premium Mensal, ${duracao}.`;
+}
+
 /** O texto que vai junto do link quando o consultor compartilha. */
-export function mensagemParaCompartilhar(codigo: string): {
+export function mensagemParaCompartilhar(
+  codigo: string,
+  descontoBps?: number | null,
+  descontoCobrancas?: number | null,
+): {
   titulo: string;
   texto: string;
   url: string;
 } {
+  const beneficio = textoDoBeneficioDoCliente(descontoBps, descontoCobrancas);
   return {
     titulo: "FlyDelivery",
     texto:
-      "Conheça o FlyDelivery: pedidos, cardápio digital e gestão do delivery num lugar só. Cadastre sua loja pelo meu link:",
+      "Conheça o FlyDelivery: pedidos, cardápio digital e gestão do delivery num lugar só." +
+      (beneficio
+        ? ` Assinando o Premium Mensal pelo meu link, sua loja ganha ${porcentagemDeBps(descontoBps)} de desconto na mensalidade, ${
+            descontoCobrancas == null
+              ? "para sempre enquanto a assinatura estiver ativa"
+              : descontoCobrancas === 1
+                ? "na primeira mensalidade"
+                : `nas primeiras ${descontoCobrancas} mensalidades`
+          }.`
+        : "") +
+      " Cadastre sua loja pelo meu link:",
     url: linkDoAfiliado(codigo),
   };
 }

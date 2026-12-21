@@ -31,7 +31,7 @@ function centsCycle(overrides: Partial<Parameters<typeof calculateCycle>[0]> = {
 
 describe("preços comerciais", () => {
   it("guarda todos os valores em centavos inteiros", () => {
-    expect(PLAN_PRICING.premium.cycleFeeCents).toBe(8990);
+    expect(PLAN_PRICING.premium.cycleFeeCents).toBe(12990);
     expect(PLAN_PRICING.premium_anual.cycleFeeCents).toBe(59880);
     expect(PLAN_PRICING.premium_anual.billingIntervalMonths).toBe(12);
     expect(PLAN_PRICING.cents.setupFeeCents).toBe(0);
@@ -159,16 +159,16 @@ describe("PREMIUM", () => {
     expect(totals.setupFeeAmountCents).toBe(0);
   });
 
-  it("assinante antigo NÃO é reajustado quando a tabela muda para R$ 89,90", () => {
-    // A tabela de hoje é R$ 89,90…
-    expect(PLAN_PRICING.premium.cycleFeeCents).toBe(8990);
+  it("assinante antigo NÃO é reajustado quando a tabela muda para R$ 129,90", () => {
+    // A tabela de hoje é R$ 129,90…
+    expect(PLAN_PRICING.premium.cycleFeeCents).toBe(12990);
     // …mas quem contratou a R$ 375,00 continua a R$ 375,00 (sem aumento e
     // sem redução automática: migração só com autorização).
     expect(premiumCycle({ contractedCycleFeeCents: 37500 }).monthlyFeeAmountCents).toBe(37500);
   });
 
-  it("contratação nova do Premium Mensal cobra R$ 89,90", () => {
-    expect(premiumCycle({ contractedCycleFeeCents: 8990 }).totalAmountCents).toBe(8990);
+  it("contratação nova do Premium Mensal cobra R$ 129,90", () => {
+    expect(premiumCycle({ contractedCycleFeeCents: 12990 }).totalAmountCents).toBe(12990);
   });
 
   it("não aumenta a fatura com o volume de pedidos", () => {

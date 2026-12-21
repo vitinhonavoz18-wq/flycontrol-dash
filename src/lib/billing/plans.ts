@@ -58,10 +58,13 @@ export const PLAN_PRICING: Readonly<Record<PlanCode, PlanPricing>> = {
       "Gestão completa para operações que precisam de mais controle, equipe e recursos avançados.",
     billingModel: "monthly_fixed",
     setupFeeCents: 0,
-    // R$ 89,90 por mês, para contratações NOVAS. Quem contratou antes (ex.:
-    // R$ 375,00) continua pagando o que contratou: a fatura lê o preço da
-    // versão gravada na assinatura, nunca este número.
-    cycleFeeCents: 8_990,
+    // R$ 129,90 por mês, para contratações NOVAS diretas. Quem assina pelo
+    // link de um consultor tem 30% de desconto (paga R$ 90,93) — o desconto
+    // é aplicado na cobrança, não aqui: este é o preço de lista. Quem
+    // contratou antes (ex.: R$ 89,90 ou R$ 375,00) continua pagando o que
+    // contratou: a fatura lê o preço da versão gravada na assinatura,
+    // nunca este número.
+    cycleFeeCents: 12_990,
     billingIntervalMonths: 1,
     defaultOrderUnitPriceCents: 0,
     promotionalOrderUnitPriceCents: 0,
@@ -206,7 +209,7 @@ export function monthlyEquivalentCents(code: PlanCode): Cents {
 
 /**
  * Quanto o anual economiza frente a 12 mensalidades do Premium Mensal.
- * 12 × R$ 89,90 = R$ 1.078,80; menos R$ 598,80 = R$ 480,00.
+ * 12 × R$ 129,90 = R$ 1.558,80; menos R$ 598,80 = R$ 960,00.
  */
 export function annualSavingsCents(): Cents {
   return PLAN_PRICING.premium.cycleFeeCents * 12 - PLAN_PRICING.premium_anual.cycleFeeCents;
@@ -214,18 +217,18 @@ export function annualSavingsCents(): Cents {
 
 /**
  * A economia em porcentagem, com uma casa decimal, no formato brasileiro.
- * R$ 480,00 ÷ R$ 1.078,80 = 44,49…% → "44,5%".
+ * R$ 960,00 ÷ R$ 1.558,80 = 61,58…% → "61,6%".
  *
  * A conta é feita em milésimos inteiros para não depender de ponto flutuante
  * na hora de decidir o arredondamento.
  */
 export function annualSavingsPercentLabel(): string {
   const base = PLAN_PRICING.premium.cycleFeeCents * 12;
-  const permille = Math.round((annualSavingsCents() * 1000) / base); // 445
+  const permille = Math.round((annualSavingsCents() * 1000) / base); // 616
   return `${Math.floor(permille / 10)},${permille % 10}%`;
 }
 
-/** "mês" ou "ano" — para "R$ 89,90/mês" e "R$ 598,80/ano". */
+/** "mês" ou "ano" — para "R$ 129,90/mês" e "R$ 598,80/ano". */
 export function cycleUnitLabel(intervalMonths: number): "mês" | "ano" {
   return intervalMonths === 12 ? "ano" : "mês";
 }
