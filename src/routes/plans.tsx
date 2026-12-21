@@ -8,6 +8,9 @@ import { formatCents } from "@/lib/billing/money";
 import { PLAN_PRICING, type PremiumPlanCode } from "@/lib/billing/plans";
 import { PremiumPlanCards } from "@/components/billing/PremiumPlanCards";
 import { useAuth } from "@/lib/auth";
+import { useRegrasPublicas } from "@/lib/afiliados/portal";
+import { porcentagemDeBps } from "@/lib/afiliados/validacao";
+import { valorComDescontoDeIndicacao } from "@/lib/billing/descontoDeIndicacao";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export const Route = createFileRoute("/plans")({ component: PlansPage });
@@ -99,6 +102,9 @@ function AssinarButton({ code }: { code: PremiumPlanCode }) {
 }
 
 function PlansPage() {
+  const { data: regras } = useRegrasPublicas();
+  const descontoBps =
+    regras?.desconto_ligado && regras.desconto_bps ? regras.desconto_bps : null;
   return (
     <div className="min-h-dvh bg-background">
       <header className="safe-x border-b border-border">
@@ -127,6 +133,25 @@ function PlansPage() {
             botão leva quem já tem conta direto ao checkout dentro do painel;
             quem ainda não tem conta faz o cadastro já com o plano escolhido. */}
         <PremiumPlanCards renderCta={(code) => <AssinarButton code={code} />} />
+
+        {descontoBps ? (
+          <p className="mx-auto mt-4 max-w-2xl rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-center text-sm text-muted-foreground">
+            Veio pelo link de um consultor FlyDelivery? No Premium Mensal você tem{" "}
+            <strong className="font-semibold text-foreground">
+              {porcentagemDeBps(descontoBps)} de desconto
+            </strong>{" "}
+            e paga{" "}
+            <strong className="font-semibold text-foreground">
+              {formatCents(valorComDescontoDeIndicacao(premium.cycleFeeCents, descontoBps))}/mês
+            </strong>
+            {regras?.desconto_cobrancas == null
+              ? ", em todas as renovações enquanto a assinatura estiver ativa"
+              : regras.desconto_cobrancas === 1
+                ? ", na primeira mensalidade"
+                : `, nas primeiras ${regras.desconto_cobrancas} mensalidades`}
+            . Sem o link do consultor, vale o preço de lista acima.
+          </p>
+        ) : null}
 
         <h2 className="mb-4 mt-10 text-lg font-bold sm:text-xl">Prefere pagar por pedido?</h2>
         <div className="grid gap-4 md:grid-cols-2 md:gap-6">

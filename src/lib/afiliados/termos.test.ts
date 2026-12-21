@@ -4,7 +4,7 @@ import { TERMOS_DO_AFILIADO_VERSAO, type RegrasPublicas } from "./validacao";
 
 const producao: RegrasPublicas = {
   programa_ativo: true,
-  comissao_bps: 1500,
+  comissao_bps: 3000,
   comissao_tipo: "recurring",
   comissao_meses: null,
   dias_para_liberar: 0,
@@ -13,14 +13,17 @@ const producao: RegrasPublicas = {
   aprovacao_manual: true,
   dias_de_repasse: [10, 20],
   comissao_base: "recurring",
+  desconto_ligado: true,
+  desconto_bps: 3000,
+  desconto_cobrancas: null,
 };
 
 const texto = (r: RegrasPublicas | null) => regrasDoPrograma(r).join("\n");
 
 describe("regras do programa de consultores", () => {
-  it("cobre tudo o que o dono pediu: 15%, recorrência, suspensão, estorno, mínimo e dias", () => {
+  it("cobre tudo o que o dono pediu: 30%, recorrência, suspensão, estorno, mínimo e dias", () => {
     const t = texto(producao);
-    expect(t).toContain("A comissão é de 15% sobre a mensalidade e a cobrança por pedido");
+    expect(t).toContain("A comissão é de 30% sobre a mensalidade e a cobrança por pedido");
     expect(t).toContain("primeiro pagamento adiantado do Premium");
     expect(t).toContain("recorrente");
     expect(t).toContain("enquanto a loja estiver ativa e pagando, sem prazo para acabar");
@@ -34,6 +37,18 @@ describe("regras do programa de consultores", () => {
     expect(t).toContain("primeiro link válido");
     expect(t).toContain("sem prazo para expirar");
     expect(t).toContain("análise da equipe");
+    expect(t).toContain("ganha 30% de desconto na mensalidade");
+    expect(t).toContain("em todas as renovações, enquanto a assinatura estiver ativa");
+    expect(t).toContain("não vale no Premium Anual nem acumula com outra promoção");
+    expect(t).toContain("comissão sai sobre o valor que a loja de fato pagou, já com o desconto");
+  });
+
+  it("promoção desligada não promete desconto; duração limitada é dita", () => {
+    expect(texto({ ...producao, desconto_ligado: false })).not.toContain("de desconto na mensalidade");
+    const tres = texto({ ...producao, desconto_cobrancas: 3 });
+    expect(tres).toContain("nas primeiras 3 cobranças");
+    const uma = texto({ ...producao, desconto_cobrancas: 1 });
+    expect(uma).toContain("na primeira cobrança");
   });
 
   it("não promete ganho fixo", () => {
@@ -44,7 +59,7 @@ describe("regras do programa de consultores", () => {
 
   it("diz a verdade sobre a base configurada", () => {
     const so = texto({ ...producao, comissao_base: "cents_usage" });
-    expect(so).toContain("15% sobre a cobrança por pedido");
+    expect(so).toContain("30% sobre a cobrança por pedido");
     expect(so).toContain("A mensalidade dos planos de valor fixo e a taxa de adesão não entram");
     const tudo = texto({ ...producao, comissao_base: "invoice_total" });
     expect(tudo).toContain("mensalidade, cobrança por pedido e taxa de adesão");
@@ -80,10 +95,10 @@ describe("regras do programa de consultores", () => {
   it("banco antigo, sem a base, não quebra e não afirma a base", () => {
     const { comissao_base: _sem, ...antigo } = producao;
     const t = texto(antigo);
-    expect(t).toContain("15% sobre o que a loja indicada paga ao FlyDelivery");
+    expect(t).toContain("30% sobre o que a loja indicada paga ao FlyDelivery");
   });
 
   it("a versão das regras foi atualizada", () => {
-    expect(TERMOS_DO_AFILIADO_VERSAO).toBe("afiliados-2026-12-17");
+    expect(TERMOS_DO_AFILIADO_VERSAO).toBe("afiliados-2026-12-20");
   });
 });

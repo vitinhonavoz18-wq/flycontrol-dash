@@ -278,6 +278,11 @@ export type ConfiguracoesAdmin = {
   base: BaseDaComissao;
   aprovacao_manual: boolean;
   dias_de_repasse: number[];
+  /** Promoção do cliente do consultor. Ausente em bancos antigos. */
+  desconto_ligado?: boolean;
+  desconto_bps?: number;
+  /** `null` = em todas as cobranças, enquanto a assinatura estiver ativa. */
+  desconto_cobrancas?: number | null;
   atualizado_em: string;
   atualizado_por: string | null;
 };
@@ -554,6 +559,10 @@ export function salvarConfiguracoes(c: {
   base: BaseDaComissao;
   aprovacaoManual: boolean;
   diasDeRepasse: number[];
+  descontoLigado: boolean;
+  descontoBps: number;
+  /** `null` = em todas as cobranças, enquanto a assinatura estiver ativa. */
+  descontoCobrancas: number | null;
 }) {
   return chamar<null>("afiliado_atualizar_configuracoes", {
     p_programa_ativo: c.programaAtivo,
@@ -565,6 +574,9 @@ export function salvarConfiguracoes(c: {
     p_base: c.base,
     p_aprovacao_manual: c.aprovacaoManual,
     p_dias_de_repasse: c.diasDeRepasse,
+    p_desconto_ligado: c.descontoLigado,
+    p_desconto_bps: c.descontoBps,
+    p_desconto_cobrancas: c.descontoCobrancas,
   });
 }
 

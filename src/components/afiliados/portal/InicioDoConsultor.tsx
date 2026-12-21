@@ -103,10 +103,20 @@ export function CartaoDoSaldo({
  * Compartilhar o link pelo próprio celular (WhatsApp, Instagram...). Onde o
  * navegador não sabe compartilhar, copia o link.
  */
-export function BotaoCompartilhar({ codigo, className }: { codigo: string; className?: string }) {
+export function BotaoCompartilhar({
+  codigo,
+  className,
+  descontoBps,
+  descontoCobrancas,
+}: {
+  codigo: string;
+  className?: string;
+  descontoBps?: number | null;
+  descontoCobrancas?: number | null;
+}) {
   const [aviso, setAviso] = useState<string | null>(null);
   async function aoTocar() {
-    const m = mensagemParaCompartilhar(codigo);
+    const m = mensagemParaCompartilhar(codigo, descontoBps, descontoCobrancas);
     const nav = typeof navigator !== "undefined" ? navigator : undefined;
     if (nav?.share) {
       try {

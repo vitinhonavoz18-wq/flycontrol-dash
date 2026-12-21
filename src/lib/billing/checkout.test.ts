@@ -41,7 +41,7 @@ describe("links de retorno", () => {
 describe("valor esperado do checkout", () => {
   it("no PREMIUM cobra a mensalidade", () => {
     expect(checkoutAmountCents("premium")).toBe(PLAN_PRICING.premium.cycleFeeCents);
-    expect(checkoutAmountCents("premium")).toBe(8990);
+    expect(checkoutAmountCents("premium")).toBe(12990);
   });
 
   it("no PREMIUM ANUAL cobra R$ 598,80 de uma vez — nunca R$ 49,90", () => {

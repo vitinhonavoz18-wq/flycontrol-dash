@@ -15,7 +15,7 @@ const sub = (o: Partial<CurrentPaidSubscription> = {}): CurrentPaidSubscription 
   planCode: "premium",
   status: "active",
   priceVersionId: V2_MENSAL,
-  contractedCycleFeeCents: 8990,
+  contractedCycleFeeCents: 12990,
   hasOpenCycle: true,
   ...o,
 });
@@ -32,13 +32,15 @@ describe("oferta de preço novo (assinantes de versão antiga)", () => {
   it("só quem paga um preço diferente da tabela vê a oferta", () => {
     expect(isLegacyPrice(adega)).toBe(true);
     expect(isLegacyPrice(sub())).toBe(false);
+    // Quem contratou a R$ 89,90 mantém o preço: nada de oferta para pagar mais.
+    expect(isLegacyPrice(sub({ contractedCycleFeeCents: 8990 }))).toBe(false);
     expect(isLegacyPrice(sub({ planCode: "premium_anual", contractedCycleFeeCents: 59880 }))).toBe(
       false,
     );
     expect(isLegacyPrice(sub({ planCode: "cents", contractedCycleFeeCents: 0 }))).toBe(false);
   });
 
-  it("ADEGA (cobrança pausada) pode aceitar R$ 89,90 ou o anual, mas o aceite só fica registrado para a equipe", () => {
+  it("ADEGA (cobrança pausada) pode aceitar o preço atual ou o anual, mas o aceite só fica registrado para a equipe", () => {
     expect(decideScheduledChange(adega, "premium", V2_MENSAL)).toEqual({
       ok: true,
       status: "awaiting_team",
@@ -125,7 +127,7 @@ describe("o que a tela diz", () => {
       status: "awaiting_team",
       cycleEnd: null,
     });
-    expect(frase).toContain("R$ 89,90/mês");
+    expect(frase).toContain("R$ 129,90/mês");
     expect(frase).toContain("pausada pela equipe");
     expect(frase).toContain("nada é cobrado antes disso");
   });

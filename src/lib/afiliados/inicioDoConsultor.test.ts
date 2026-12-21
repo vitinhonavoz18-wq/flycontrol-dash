@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { mensagemParaCompartilhar, previsaoDoMeuRepasse, totalAReceber } from "./inicioDoConsultor";
+import {
+  mensagemParaCompartilhar,
+  previsaoDoMeuRepasse,
+  textoDoBeneficioDoCliente,
+  totalAReceber,
+} from "./inicioDoConsultor";
 
 const base = {
   minimoCents: 10000,
@@ -64,5 +69,17 @@ describe("previsão do meu próximo repasse", () => {
 it("compartilhar leva o link do consultor", () => {
   const m = mensagemParaCompartilhar("FLYABC1234");
   expect(m.url).toContain("FLYABC1234");
-  expect(m.texto).not.toMatch(/ganh|garant/i);
+  expect(m.texto).not.toMatch(/desconto|garant/i);
+});
+
+it("com a promoção ligada, compartilhar anuncia o desconto do cliente", () => {
+  const m = mensagemParaCompartilhar("FLYABC1234", 3000, null);
+  expect(m.texto).toContain("30% de desconto na mensalidade");
+  expect(m.texto).toContain("para sempre enquanto a assinatura estiver ativa");
+  expect(textoDoBeneficioDoCliente(3000, null)).toContain(
+    "Seu cliente ganha 30% de desconto na mensalidade do Premium Mensal",
+  );
+  expect(textoDoBeneficioDoCliente(3000, 3)).toContain("nas primeiras 3 mensalidades");
+  expect(textoDoBeneficioDoCliente(0, null)).toBeNull();
+  expect(textoDoBeneficioDoCliente(null, null)).toBeNull();
 });

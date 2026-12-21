@@ -2,14 +2,15 @@
  * Desconto no Premium para a loja que chegou pelo link de um consultor
  * FlyDelivery. Funções puras: nada de banco, nada de rede.
  *
- * NASCE DESLIGADO. Quem decide se vale, quanto vale e por quantas cobranças
- * é o banco (`afiliado_desconto_premium`), a partir da configuração do
- * programa. Enquanto a chave estiver desligada, o banco responde 0 e toda
- * conta daqui devolve o preço cheio — a cobrança fica exatamente como era.
+ * Quem decide se vale, quanto vale e por quantas cobranças é o banco
+ * (`afiliado_desconto_premium`), a partir da configuração do programa —
+ * hoje ligado em 30%, sempre, só no Premium Mensal contratado no preço
+ * novo (R$ 129,90 → R$ 90,93). Premium Anual, CENTS e assinatura antiga
+ * em preço anterior recebem 0 do banco, e toda conta daqui devolve o
+ * preço cheio.
  *
- * O desconto incide só sobre o valor fixo do Premium (mensalidade ou
- * anuidade). A comissão do consultor sai do que a loja de fato pagou, então
- * ela já nasce sobre o valor com desconto, sem conta extra.
+ * A comissão do consultor sai do que a loja de fato pagou, então ela já
+ * nasce sobre o valor com desconto, sem conta extra.
  */
 
 import type { InvoiceItemDraft } from "./billingEngine";
@@ -46,7 +47,7 @@ export function valorComDescontoDeIndicacao(
   return Math.max(0, Number(valorCents) - descontoDeIndicacaoCents(valorCents, bps));
 }
 
-/** "Desconto de indicação de consultor (40%)". */
+/** "Desconto de indicação de consultor (30%)". */
 export function descricaoDoDesconto(bps: number): string {
   const pct = (bpsValido(bps) / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   return `Desconto de indicação de consultor (${pct}%)`;
