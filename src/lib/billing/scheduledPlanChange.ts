@@ -41,14 +41,16 @@ export type ScheduleDecision =
 export type ScheduleBlockCode = "not_premium" | "not_active" | "same_plan" | "unknown";
 
 /**
- * A assinatura está numa versão de preço que não é mais a da tabela? Hoje:
- * o Premium de R$ 375,00. É quem vê a oferta "Seu plano tem um preço novo".
+ * A assinatura paga MAIS que a tabela atual? Hoje: o Premium de R$ 375,00.
+ * É quem vê a oferta "Seu plano tem um preço novo". Quem contratou por
+ * menos que a tabela (ex.: R$ 89,90) mantém o preço contratado e NÃO vê
+ * oferta para pagar mais caro.
  */
 export function isLegacyPrice(
   sub: Pick<CurrentPaidSubscription, "planCode" | "contractedCycleFeeCents">,
 ): boolean {
   if (!isPremiumPlanCode(sub.planCode)) return false;
-  return sub.contractedCycleFeeCents !== PLAN_PRICING[sub.planCode].cycleFeeCents;
+  return sub.contractedCycleFeeCents > PLAN_PRICING[sub.planCode].cycleFeeCents;
 }
 
 /**
@@ -58,7 +60,7 @@ export function isLegacyPrice(
  *   não-pago usam o checkout normal; fatura atrasada precisa ser quitada.
  * - Mesma versão de preço do plano atual = nada a trocar.
  * - Quem está num preço antigo pode ir para o MESMO plano no preço novo
- *   (R$ 375,00 → R$ 89,90): é a oferta de preço novo.
+ *   (R$ 375,00 → preço atual): é a oferta de preço novo.
  */
 export function decideScheduledChange(
   sub: CurrentPaidSubscription | null,
@@ -98,7 +100,7 @@ export function decideScheduledChange(
   };
 }
 
-/** "R$ 89,90/mês" ou "R$ 598,80/ano" — o preço de tabela do plano alvo. */
+/** "R$ 129,90/mês" ou "R$ 598,80/ano" — o preço de tabela do plano alvo. */
 export function targetPriceLabel(target: PremiumPlanCode): string {
   const p = PLAN_PRICING[target];
   return `${formatCents(p.cycleFeeCents)}/${cycleUnitLabel(p.billingIntervalMonths)}`;
