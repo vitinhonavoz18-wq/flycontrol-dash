@@ -18,7 +18,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { layoutRecomendadoPara } from "@/lib/menu/layouts";
-import { cardapioEstaNoAr } from "@/lib/provisioning/provisioning";
+import { asBillingDb } from "@/lib/billing/supabaseBridge";
+import { lerSinaisDaLoja } from "./sinais.server";
 import { assertOwnsTenant } from "@/lib/server/plan-guard";
 import { aplicarResposta, proximaEtapaPendente, terminou } from "./fluxo";
 import { etapaPorId, type IdDaEtapa, type Respostas } from "./perguntas";
@@ -379,7 +380,7 @@ export const pularOnboarding = createServerFn({ method: "POST" })
 export const sinaisDaLoja = createServerFn({ method: "POST" })
   .inputValidator((d: { tenantId?: string } | undefined) => d ?? {})
   .middleware([requireSupabaseAuth])
-  .handler(async ({ data, context }): Promise<SinaisDaLoja | null> => {
+  .handler(async ({ data, context }): Promise<(SinaisDaLoja & { link: string | null }) | null> => {
     // Quem tem mais de uma loja (ou é administrador) troca de loja no seletor
     // do topo. Sem honrar essa escolha, o painel mostrava o checklist de UMA
     // loja enquanto o cabeçalho anunciava outra — e o dono ficava tentando
@@ -402,47 +403,22 @@ export const sinaisDaLoja = createServerFn({ method: "POST" })
 
     if (!loja) return null;
 
-    const [{ data: dados }, { data: fichaOnboarding }, produtos, { count: pedidos }] =
-      await Promise.all([
-        supabaseAdmin
-          .from("pizzerias")
-          .select(
-            "name, phone, address, payment_methods, provision_status, public_url, slug, api_key, sync_endpoint",
-          )
-          .eq("id", loja.id)
-          .maybeSingle(),
-        caderno.from("onboarding_answers").select("status").eq("company_id", loja.id).maybeSingle(),
-        contarProdutos(loja.id),
-        supabaseAdmin
-          .from("orders")
-          .select("id", { count: "exact", head: true })
-          .eq("tenant_id", loja.id),
-      ]);
+    return lerSinaisDaLoja(loja.id);
+  });
 
-    const p = dados as {
-      name: string | null;
-      phone: string | null;
-      address: string | null;
-      payment_methods: unknown;
-      provision_status: string | null;
-      public_url: string | null;
-      slug: string | null;
-      api_key: string | null;
-      sync_endpoint: string | null;
-    } | null;
-
-    const formas = Array.isArray(p?.payment_methods) ? p.payment_methods : [];
-
-    return {
-      onboardingConcluido: fichaOnboarding?.status === "completed",
-      produtos,
-      lojaIdentificada: !!(p?.name?.trim() && p?.phone?.trim() && p?.address?.trim()),
-      temPagamento: formas.length > 0,
-      // Vale o carimbo do provisionamento OU as peças que fazem o cardápio
-      // funcionar de verdade — ver `cardapioEstaNoAr`. Sem isso, loja
-      // conectada (e não provisionada) vendia com o cardápio no ar e o passo
-      // ficava eternamente em aberto.
-      cardapioPublicado: cardapioEstaNoAr(p ?? {}),
-      pedidos: pedidos ?? 0,
-    };
+/**
+ * O dono copiou ou compartilhou o link do cardápio. Grava só a primeira vez:
+ * é o que marca o passo "Compartilhe o link" da lista.
+ */
+export const registrarLinkCompartilhado = createServerFn({ method: "POST" })
+  .inputValidator((d: { tenantId: string }) => ({ tenantId: String(d?.tenantId ?? "") }))
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    await assertOwnsTenant(context.supabase, context.userId, data.tenantId);
+    const { error } = await asBillingDb(supabaseAdmin)
+      .from("subscriptions")
+      .update({ menu_link_shared_at: new Date().toISOString() })
+      .eq("company_id", data.tenantId)
+      .is("menu_link_shared_at", null);
+    return { ok: !error };
   });
