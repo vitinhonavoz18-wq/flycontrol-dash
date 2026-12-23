@@ -211,3 +211,58 @@ describe("aplicar o Premium pago pelo painel", () => {
     });
   });
 });
+
+describe("Premium pago durante ou depois do teste de 48 horas", () => {
+  const trialSub = {
+    ...centsSub,
+    status: "expired",
+    trial_requires_plan: true,
+    current_cycle_id: null,
+  };
+
+  it("teste encerrado: o pagamento reativa a mesma loja e reabre o cardápio", async () => {
+    const { db, deps, updateCompany } = setup({ ...trialSub });
+    const reopenMenus = vi.fn(async () => undefined);
+    const out = await applyPremiumPurchase(intent(), meta, { ...deps, reopenMenus });
+    expect(out).toMatchObject({ applied: true, subscriptionId: "sub-a" });
+    expect(db.tables.subscriptions).toHaveLength(1);
+    expect(db.tables.subscriptions[0].status).toBe("active");
+    expect(updateCompany).toHaveBeenCalledWith(
+      "loja-a",
+      expect.objectContaining({ subscription_status: "active" }),
+    );
+    expect(reopenMenus).toHaveBeenCalledTimes(1);
+  });
+
+  it("o teste vence no mesmo instante do pagamento: quem pagou fica ativo", async () => {
+    const { db, deps, closeCycle } = setup(
+      { ...trialSub, status: "free_trial", current_cycle_id: "ciclo-gratis" },
+      {
+        billing_cycles: [
+          {
+            id: "ciclo-gratis",
+            subscription_id: "sub-a",
+            status: "open",
+            cycle_start: "2026-10-13T15:00:00Z",
+            cycle_end: "2026-10-15T15:00:00Z",
+          },
+        ],
+      },
+    );
+    // O despertador encerra o teste entre a leitura e a gravação.
+    closeCycle.mockImplementationOnce(async () => {
+      db.tables.subscriptions[0].status = "expired";
+      return {
+        ok: true as const,
+        invoiceId: null as unknown as string,
+        totalAmountCents: 0,
+        nextCycleId: null,
+        alreadyClosed: true,
+        freeTrial: true,
+      } as never;
+    });
+    const out = await applyPremiumPurchase(intent(), meta, deps);
+    expect(out).toMatchObject({ applied: true });
+    expect(db.tables.subscriptions[0].status).toBe("active");
+  });
+});
