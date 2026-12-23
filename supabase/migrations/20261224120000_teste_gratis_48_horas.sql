@@ -71,7 +71,9 @@ ALTER TABLE public.subscriptions
   ADD COLUMN IF NOT EXISTS trial_requires_plan BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS trial_courtesy BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS trial_messages_opt_out BOOLEAN NOT NULL DEFAULT FALSE,
-  ADD COLUMN IF NOT EXISTS trial_menu_paused_at TIMESTAMPTZ;
+  ADD COLUMN IF NOT EXISTS trial_menu_paused_at TIMESTAMPTZ,
+  -- Quando o dono copiou ou compartilhou o link do cardápio (passo do checklist).
+  ADD COLUMN IF NOT EXISTS menu_link_shared_at TIMESTAMPTZ;
 
 COMMENT ON COLUMN public.subscriptions.trial_requires_plan IS
   'TRUE = teste novo: ao acabar, a loja pausa até o cliente escolher um plano. FALSE = regra antiga (30 dias).';
@@ -714,7 +716,9 @@ BEGIN
     WITH base AS (
       SELECT s.*, g.duration_hours, p.name, p.business_type, p.phone, p.owner_id, p.address,
              p.logo_url, p.opening_hours, p.payment_methods, p.delivery_enabled, p.pickup_enabled,
-             p.site_settings, p.public_url, p.provision_status, p.created_at AS signup_at,
+             p.table_enabled, p.primary_color, p.secondary_color, p.selected_template,
+             p.hero_image_url, p.hero_video_url, p.slug, p.api_key, p.sync_endpoint,
+             p.public_url, p.provision_status, p.created_at AS signup_at,
              pl.code AS plan_code
       FROM public.subscriptions s
       JOIN public.pizzerias p ON p.id = s.company_id
@@ -761,14 +765,22 @@ BEGIN
         'logo_url', b.logo_url, 'opening_hours', b.opening_hours,
         'payment_methods', to_jsonb(b.payment_methods),
         'delivery_enabled', b.delivery_enabled, 'pickup_enabled', b.pickup_enabled,
-        'site_settings', b.site_settings, 'public_url', b.public_url,
-        'provision_status', b.provision_status)
+        'table_enabled', b.table_enabled, 'primary_color', b.primary_color,
+        'secondary_color', b.secondary_color, 'selected_template', b.selected_template,
+        'hero_image_url', b.hero_image_url, 'hero_video_url', b.hero_video_url,
+        'public_url', b.public_url, 'provision_status', b.provision_status,
+        -- Só "tem ou não tem": a chave da loja nunca sai do banco.
+        'connected', (coalesce(b.slug, '') <> '' AND coalesce(b.api_key, '') <> ''
+                      AND coalesce(b.sync_endpoint, '') <> ''),
+        'menu_shared', b.menu_link_shared_at IS NOT NULL,
+        'demo_order', coalesce(oa.guide_decisions->>'pedido_teste' = 'feito', false))
     ) ORDER BY b.signup_at DESC)
     FROM base b
     LEFT JOIN produtos pr ON pr.pizzeria_id = b.company_id
     LEFT JOIN pedidos pe ON pe.tenant_id = b.company_id
     LEFT JOIN contratos c ON c.subscription_id = b.id
     LEFT JOIN auth.users u ON u.id = b.owner_id
+    LEFT JOIN public.onboarding_answers oa ON oa.company_id = b.company_id
   ), '[]'::JSONB);
 END;
 $$;

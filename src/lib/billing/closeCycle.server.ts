@@ -459,11 +459,24 @@ async function attachAddons(
 }
 
 /**
+ * O teste desta assinatura termina em pausa (regra das 48 horas) ou vira ciclo
+ * cobrado (concessões antigas, de 30 dias)? Coluna ausente = banco antigo.
+ */
+async function exigePlanoNoFim(db: AdminClient, subscriptionId: string): Promise<boolean> {
+  const { data } = await db
+    .from("subscriptions")
+    .select("trial_requires_plan")
+    .eq("id", subscriptionId)
+    .maybeSingle();
+  return (data as { trial_requires_plan?: boolean } | null)?.trial_requires_plan === true;
+}
+
+/**
  * Fecha o ciclo gratuito e começa o ciclo cobrado.
  *
  * O que NÃO acontece aqui é o mais importante: nenhuma fatura é emitida,
- * nenhum valor é cobrado e o acesso não é cortado. O cliente termina os 30
- * dias e simplesmente continua trabalhando — só que a partir daí os pedidos
+ * nenhum valor é cobrado e — nos testes antigos, ou quando o plano já foi
+ * escolhido — o acesso não é cortado. O cliente termina o período e simplesmente continua trabalhando — só que a partir daí os pedidos
  * passam a contar para a conta que será apresentada no fim do ciclo seguinte.
  *
  * É como o restaurante que oferece a primeira semana de entregas por conta da
@@ -479,6 +492,25 @@ async function closeFreeTrialCycle(
   openNext = true,
 ): Promise<CloseCycleResult> {
   const now = new Date();
+
+  // Teste novo (48 horas) sem plano escolhido: a loja PAUSA. Nada de virar
+  // cobrança sozinha. Quem decide é o banco, olhando a assinatura travada.
+  if (
+    openNext &&
+    subscription.status === "free_trial" &&
+    (await exigePlanoNoFim(db, subscription.id))
+  ) {
+    const { error } = await db.rpc("expire_trial", { p_subscription_id: subscription.id });
+    if (error) return { ok: false, error: `Falha ao encerrar o teste: ${error.message}` };
+    return {
+      ok: true,
+      invoiceId: null,
+      totalAmountCents: 0,
+      nextCycleId: null,
+      alreadyClosed: false,
+      freeTrial: true,
+    };
+  }
 
   const { error: closeError } = await db
     .from("billing_cycles")

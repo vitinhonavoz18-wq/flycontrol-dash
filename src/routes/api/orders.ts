@@ -1,3 +1,4 @@
+import { MENSAGEM_LOJA_INDISPONIVEL, lojaPausadaPorTeste } from "@/lib/billing/trialAccess.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { normalizePhone } from "@/lib/marketing/phone";
@@ -245,15 +246,22 @@ export const Route = createFileRoute("/api/orders")({
             );
           }
 
-          // Verificação de assinatura suspensa
-          if (pz.subscription_status === "suspended" || pz.is_active === false) {
+          // Loja pausada: assinatura suspensa ou teste grátis encerrado. A
+          // segunda pergunta vai à DATA gravada, não ao status: vale mesmo que
+          // o despertador ainda não tenha rodado.
+          if (
+            pz.subscription_status === "suspended" ||
+            pz.is_active === false ||
+            (await lojaPausadaPorTeste(pz.id))
+          ) {
             console.error(`❌ [API/Orders] Loja ${pz.name} está SUSPENSA. Bloqueando pedido.`);
             console.log("ORDER_RESPONSE_SENT: error (store_suspended)");
             return new Response(
               JSON.stringify({
                 success: false,
                 error: "store_suspended",
-                message: "Esta loja está temporariamente suspensa. Entre em contato com o suporte.",
+                // Quem lê isto é o consumidor final: nada de falar em assinatura.
+                message: MENSAGEM_LOJA_INDISPONIVEL,
               }),
               { status: 403, headers: cors },
             );

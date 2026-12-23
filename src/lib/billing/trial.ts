@@ -1,5 +1,5 @@
 /**
- * Período gratuito de 30 dias.
+ * Período gratuito (48 horas para lojas novas; 30 dias nas concessões antigas).
  *
  * Funções puras: recebem datas e números, devolvem datas e números. Nada de
  * rede, nada de `new Date()` escondido — quem chama informa o "agora". É o que
@@ -7,15 +7,22 @@
  *
  * IMPORTANTE: nada aqui CONCEDE trial. Conceder é decisão do banco, na função
  * `start_free_trial` — se a concessão dependesse do navegador, sair e entrar de
- * novo renderia 30 dias novos toda vez.
+ * novo renderia um período novo toda vez.
  */
 
-import { computeCycleEnd, computeNextCycleStart } from "./billingEngine";
+import { computeNextCycleStart } from "./billingEngine";
 import type { PlanCode } from "./plans";
 
-/** Trinta dias são trinta dias. Não "um mês", que varia de 28 a 31. */
-export const TRIAL_DURATION_DAYS = 30;
+/**
+ * Duração padrão do teste, em horas.
+ *
+ * Quem MANDA é o banco (`trial_settings.default_trial_hours`, que o
+ * administrador muda em Períodos de teste). Este número é só o reserva: o que
+ * a tela mostra se a consulta falhar.
+ */
+export const DEFAULT_TRIAL_HOURS = 48;
 
+const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
 /**
@@ -85,8 +92,14 @@ export function deriveSubscriptionPhase(input: {
 }
 
 /** Fim do período gratuito a partir do início. */
-export function computeTrialEnd(start: Date, durationDays = TRIAL_DURATION_DAYS): Date {
-  return new Date(start.getTime() + durationDays * DAY_MS);
+export function computeTrialEnd(start: Date, durationHours = DEFAULT_TRIAL_HOURS): Date {
+  return new Date(start.getTime() + durationHours * HOUR_MS);
+}
+
+/** "48 horas", "7 dias". Até 3 dias fala em horas, que é como se promete. */
+export function trialDurationLabel(hours: number): string {
+  if (hours > 72 && hours % 24 === 0) return `${hours / 24} dias`;
+  return hours === 1 ? "1 hora" : `${hours} horas`;
 }
 
 export type TrialProgress = {
@@ -135,44 +148,6 @@ export function calculateTrialProgress(input: {
   };
 }
 
-export type TrialTimeline = {
-  trialStart: Date;
-  trialEnd: Date;
-  /** Início do primeiro ciclo cobrado: no instante seguinte ao fim do grátis. */
-  usageCycleStart: Date;
-  usageCycleEnd: Date;
-  /**
-   * Quando a primeira cobrança é gerada: no fechamento do ciclo de uso.
-   * Nunca antes — é isso que "pague só depois de usar" significa.
-   */
-  firstChargeAt: Date;
-};
-
-/**
- * A linha do tempo inteira, a partir do instante da ativação.
- *
- * Serve para a tela de conclusão do cadastro mostrar datas reais em vez de
- * "em breve". O ciclo de uso segue a regra mensal que já existia — trocá-la
- * por 30 dias mudaria a cobrança de quem já é cliente.
- */
-export function buildTrialTimeline(
-  activationAt: Date,
-  durationDays = TRIAL_DURATION_DAYS,
-): TrialTimeline {
-  const trialStart = activationAt;
-  const trialEnd = computeTrialEnd(trialStart, durationDays);
-  const usageCycleStart = trialEnd;
-  const usageCycleEnd = computeCycleEnd(usageCycleStart);
-
-  return {
-    trialStart,
-    trialEnd,
-    usageCycleStart,
-    usageCycleEnd,
-    firstChargeAt: usageCycleEnd,
-  };
-}
-
 /**
  * Início do próximo ciclo depois de um que acabou de fechar.
  *
@@ -199,6 +174,16 @@ export function computeCycleStartAfter(input: {
   if (input.cycleType === "free_trial") return new Date(input.cycleEnd.getTime() + 1);
   if ((input.intervalMonths ?? 1) > 1) return new Date(input.cycleEnd.getTime() + 1);
   return computeNextCycleStart(input.cycleStart);
+}
+
+/** "12/04 às 14:35", no fuso de quem está lendo. */
+export function formatTrialMoment(value: Date | string | null | undefined): string {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const dia = date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  const hora = date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return `${dia} às ${hora}`;
 }
 
 /** Data no formato brasileiro, ou travessão quando não há data. */

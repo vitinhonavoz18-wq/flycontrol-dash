@@ -19,6 +19,9 @@
 
 import type { CloseDueCyclesOutcome } from "./closeDueCycles.server";
 
+/** O horário da cobrança em wrangler.jsonc. Os dois precisam ser iguais. */
+export const DAILY_BILLING_CRON = "0 8 * * *";
+
 export type CronEnv = Record<string, unknown>;
 
 export type DailyCronOutcome =
@@ -58,5 +61,17 @@ export async function runDailyBillingCron(
     // silêncio é o mesmo que não ter despertador.
     console.error("[cron] erro inesperado no fechamento de ciclos:", error);
     return { ran: false, reason: "crashed" };
+  }
+}
+
+/** Despertador do teste grátis (a cada 15 minutos). Erro fica registrado, nunca escapa. */
+export async function runTrialCronSafely(): Promise<boolean> {
+  try {
+    const { runTrialCron } = await import("./trialCron.server");
+    await runTrialCron();
+    return true;
+  } catch (error) {
+    console.error("[cron] erro inesperado no despertador do teste grátis:", error);
+    return false;
   }
 }
