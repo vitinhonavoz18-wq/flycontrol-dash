@@ -10,6 +10,13 @@
 export const LIMITE_CAPA = 2400;
 /** Logo: nítida no tamanho grande da capa, também em tela retina. */
 export const LIMITE_LOGO = 1200;
+/**
+ * Foto de categoria (o cartão "Bebidas", "Pizzas"...): guardada em Full HD
+ * (1920). O cartão aparece grande no cardápio, inclusive aberto em destaque
+ * no topo da categoria, e são poucos por loja — ao contrário das fotos de
+ * produto, que são centenas. É a vitrine da loja: vale a foto caprichada.
+ */
+export const LIMITE_CATEGORIA = 1920;
 
 /**
  * As medidas finais da imagem: encolhe proporcionalmente até o maior lado
