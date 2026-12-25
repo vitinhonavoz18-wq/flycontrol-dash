@@ -91,7 +91,7 @@ export const PLAN_PRICING: Readonly<Record<PlanCode, PlanPricing>> = {
       "Pague de acordo com o volume de pedidos e reduza o valor por pedido ao atingir a meta mensal.",
     billingModel: "usage_per_order",
     // Sem taxa de entrada. O CENTS passou a ser só consumo: o cliente entra,
-    // usa os 30 dias grátis e, depois disso, paga apenas pelos pedidos que
+    // usa o período grátis e, se contratar, paga apenas pelos pedidos que
     // realmente entraram. Zero aqui desliga a taxa em TODOS os caminhos —
     // fatura, previsão do ciclo e checkout de entrada leem este mesmo número.
     setupFeeCents: 0,

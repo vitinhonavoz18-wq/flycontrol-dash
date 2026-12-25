@@ -17,6 +17,7 @@ import {
   Smartphone,
   Sparkles,
   Store,
+  Timer,
   Trophy,
   Users,
   UtensilsCrossed,
@@ -146,6 +147,8 @@ export const GRUPO_DA_PLATAFORMA: GrupoDeMenu = {
     { to: "/admin/analytics", label: "Insights globais", icon: PieChart, comFilhas: true },
     { to: "/admin/users", label: "Usuários", icon: Users, comFilhas: true },
     { to: "/admin/subscriptions", label: "Clientes e planos", icon: CreditCard, comFilhas: true },
+    // Quem está experimentando, quem está para sair e quem contratou.
+    { to: "/admin/trials", label: "Períodos de teste", icon: Timer },
     { to: "/admin/cents", label: "Clube CENTS", icon: Trophy, comFilhas: true },
     { to: "/admin/affiliates", label: "Consultores", icon: Handshake, comFilhas: true },
     // Pix pago no aplicativo do cliente com divisão SyncPay: comissões,

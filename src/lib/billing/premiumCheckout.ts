@@ -28,6 +28,8 @@ import {
 export type CurrentSubscription = {
   planCode: string | null;
   status: string;
+  /** Teste novo: ao acabar, a loja pausa até contratar (ver trial.ts). */
+  trialRequiresPlan?: boolean;
 } | null;
 
 export type PurchaseDecision =
@@ -62,7 +64,9 @@ const ENDED_STATUSES = new Set(["canceled", "expired"]);
  *   renovação (ver scheduledPlanChange.ts), sem cobrança agora.
  * - Premium Mensal ainda no período grátis: pode antecipar para o Anual
  *   (paga hoje e o grátis termina); pedir o próprio Mensal de novo não faz
- *   sentido — ele já está contratado.
+ *   sentido — ele já está contratado. Isso vale para os testes ANTIGOS, que
+ *   viram assinatura sozinhos. No teste de 48 horas nada está contratado
+ *   ainda: escolher o próprio plano é justamente a contratação.
  * - CENTS (grátis ou ativo), Premium ainda não pago, assinatura encerrada ou
  *   loja sem assinatura: pode contratar.
  */
@@ -96,7 +100,7 @@ export function decidePremiumPurchase(
     if (UNPAID_STATUSES.has(status)) return { ok: true, mode: "switch" };
 
     if (status === "free_trial") {
-      if (planCode === target) {
+      if (planCode === target && !current.trialRequiresPlan) {
         return {
           ok: false,
           code: "already_premium",

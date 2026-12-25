@@ -33,6 +33,7 @@ export type QueryBuilder = {
   gt: (column: string, value: unknown) => QueryBuilder;
   gte: (column: string, value: unknown) => QueryBuilder;
   in: (column: string, values: readonly unknown[]) => QueryBuilder;
+  is: (column: string, value: null | boolean) => QueryBuilder;
   limit: (count: number) => QueryBuilder;
   not: (column: string, operator: string, value: unknown) => QueryBuilder;
   order: (column: string, options?: { ascending?: boolean }) => QueryBuilder;
