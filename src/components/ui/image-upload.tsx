@@ -29,7 +29,8 @@ const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
  * inteira da tela — 1440 pontos num computador comum, o dobro numa tela
  * retina — e a logo aparece com quase 400. Encolhidas para 900, as duas
  * ficavam borradas, como ampliar uma foto 3x4 para virar pôster. Por isso
- * quem envia capa e logo passa um limite maior (`maxDimension`).
+ * quem envia capa, logo e foto de categoria passa um limite maior
+ * (`maxDimension`).
  */
 const MAX_DIMENSION = 900;
 
@@ -48,7 +49,8 @@ interface ImageUploadProps {
   className?: string;
   /**
    * O maior lado guardado, em pontos. Sem ele, vale o limite das fotos de
-   * produto (900). Capa usa `LIMITE_CAPA` e logo usa `LIMITE_LOGO`
+   * produto (900). Capa usa `LIMITE_CAPA`, logo usa `LIMITE_LOGO` e categoria
+   * usa `LIMITE_CATEGORIA`
    * (`@/lib/imagem/medidas`).
    */
   maxDimension?: number;
