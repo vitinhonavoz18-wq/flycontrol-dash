@@ -94,6 +94,22 @@ COMMENT ON COLUMN public.trial_grants.duration_hours IS
 CREATE UNIQUE INDEX IF NOT EXISTS trial_grants_phone_uq
   ON public.trial_grants (phone_digits) WHERE phone_digits IS NOT NULL;
 
+-- Se o painel novo foi ao ar antes desta migração, ele já concedeu testes de 2
+-- dias prometendo que nada seria cobrado sem escolha. Eles entram na regra nova.
+-- O teste antigo sempre teve 30 dias, então nenhum deles cabe neste filtro, e
+-- quem já passou por aqui tem `duration_hours` preenchido.
+WITH adotados AS (
+  UPDATE public.trial_grants
+     SET duration_hours = round(extract(epoch FROM trial_ends_at - trial_started_at) / 3600)::INTEGER
+   WHERE duration_hours IS NULL
+     AND trial_ends_at - trial_started_at <= interval '3 days'
+  RETURNING subscription_id
+)
+UPDATE public.subscriptions s
+   SET trial_requires_plan = TRUE
+  FROM adotados a
+ WHERE s.id = a.subscription_id AND s.status = 'free_trial';
+
 -- ---------------------------------------------------------------------------
 -- 3. A pergunta central: esta loja está parada por falta de plano?
 -- ---------------------------------------------------------------------------

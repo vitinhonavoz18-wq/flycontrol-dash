@@ -33,9 +33,9 @@ continua valendo.
    `docs/APLICAR-NO-SUPABASE-teste-48-horas.sql`.
 3. Publicar o painel (automático ao entrar na `main`).
 
-Se o painel subir antes da migração, ele continua funcionando com o banco antigo, mas
-**sem o bloqueio das 48 horas**: o fim do teste ainda segue a regra anterior, que passa a
-loja para o CENTS. Não divulgue a oferta antes do passo 2.
+Se o painel subir antes da migração, ele funciona com o banco antigo, mas **a loja não
+pausa** ao fim das 48 horas: ela segue no grátis, sem cobrança, até a migração chegar. Ao
+ser aplicada, a migração adota essas lojas e a regra passa a valer.
 
 ## Mensagens automáticas (desligadas de fábrica)
 
