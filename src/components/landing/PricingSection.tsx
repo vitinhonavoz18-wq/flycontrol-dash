@@ -6,7 +6,7 @@ import {
   annualSavingsPercentLabel,
   monthlyEquivalentCents,
 } from "@/lib/billing/plans";
-import { TRIAL_DURATION_DAYS } from "@/lib/billing/trial";
+import { useTrialLabel } from "@/lib/billing/useTrialHours";
 import { Reveal, SectionHeading, SectionLabel, SectionText } from "./primitivos";
 
 /**
@@ -28,6 +28,7 @@ const anual = PLAN_PRICING.premium_anual;
 const cents = PLAN_PRICING.cents;
 
 export function PricingSection() {
+  const trialLabel = useTrialLabel();
   return (
     <section
       id="planos"
@@ -40,7 +41,7 @@ export function PricingSection() {
           <SectionLabel>Planos</SectionLabel>
           <SectionHeading id="planos-titulo">Você escolhe como pagar.</SectionHeading>
           <SectionText className="max-w-lg">
-            Começa com {TRIAL_DURATION_DAYS} dias grátis. Depois, o modelo que combina com o tamanho
+            Experimente por {trialLabel} gratuitamente. Depois, o modelo que combina com o tamanho
             da sua operação — e dá para trocar quando quiser.
           </SectionText>
         </Reveal>
@@ -221,11 +222,11 @@ export function PricingSection() {
                 className="text-[20px] tracking-[-0.02em]"
                 style={{ color: "var(--fly-text-primary)" }}
               >
-                {TRIAL_DURATION_DAYS} dias grátis
+                {trialLabel} grátis
               </h3>
               <p className="mt-2 text-[15px]" style={{ color: "var(--fly-text-secondary)" }}>
-                Você usa o FlyDelivery inteiro antes de pagar qualquer coisa. Terminado o período,
-                começa a cobrança do modelo que você escolher.
+                Você usa o FlyDelivery antes de pagar qualquer coisa, sem necessidade de cartão de
+                crédito. Depois, escolha o plano ideal para o seu negócio.
               </p>
             </div>
             <div>

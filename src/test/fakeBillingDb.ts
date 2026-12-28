@@ -131,6 +131,10 @@ function builder(db: FakeDb, table: string): QueryBuilder {
       filters.push((r) => r[col] !== value);
       return b;
     },
+    is(col, value) {
+      filters.push((r) => (r[col] ?? null) === value);
+      return b;
+    },
     in(col, values) {
       filters.push((r) => values.includes(r[col]));
       return b;
@@ -151,7 +155,8 @@ function builder(db: FakeDb, table: string): QueryBuilder {
       filters.push((r) => (r[col] as never) <= (value as never));
       return b;
     },
-    not() {
+    not(col, operator, value) {
+      if (operator === "is") filters.push((r) => (r[col] ?? null) !== value);
       return b;
     },
     order(col, options) {

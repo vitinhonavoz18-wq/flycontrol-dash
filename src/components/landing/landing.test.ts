@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { formatCents } from "@/lib/billing/money";
 import { PLAN_PRICING } from "@/lib/billing/plans";
-import { TRIAL_DURATION_DAYS } from "@/lib/billing/trial";
+import { DEFAULT_TRIAL_HOURS } from "@/lib/billing/trial";
 
 /**
  * Guardas da página pública.
@@ -51,9 +51,9 @@ describe("nenhum preço escrito na mão", () => {
     }
   });
 
-  it("também não existe número de dias de teste digitado na mão", () => {
+  it("também não existe prazo de teste digitado na mão", () => {
     for (const { nome, conteudo } of arquivosDaPagina()) {
-      const achados = semComentarios(conteudo).match(/\b\d+\s+dias\s+gr[áa]tis/gi) ?? [];
+      const achados = semComentarios(conteudo).match(/\b\d+\s*(dias|horas|h)\s+gr[áa]tis/gi) ?? [];
       expect(achados, `${nome} tem o prazo escrito na mão: ${achados.join(", ")}`).toEqual([]);
     }
   });
@@ -66,7 +66,7 @@ describe("os números vêm do mesmo lugar que a cobrança usa", () => {
     expect(formatCents(PLAN_PRICING.cents.defaultOrderUnitPriceCents)).toMatch(/^R\$/);
     expect(formatCents(PLAN_PRICING.premium.cycleFeeCents)).toMatch(/^R\$/);
     expect(PLAN_PRICING.cents.promotionThresholdOrders).toBeGreaterThan(0);
-    expect(TRIAL_DURATION_DAYS).toBeGreaterThan(0);
+    expect(DEFAULT_TRIAL_HOURS).toBe(48);
   });
 });
 

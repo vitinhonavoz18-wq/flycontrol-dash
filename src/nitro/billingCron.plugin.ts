@@ -17,9 +17,14 @@
  */
 
 import { definePlugin } from "nitro";
-import { runDailyBillingCron, type CronEnv } from "../lib/billing/dailyCron";
+import {
+  DAILY_BILLING_CRON,
+  runDailyBillingCron,
+  runTrialCronSafely,
+  type CronEnv,
+} from "../lib/billing/dailyCron";
 
-type ScheduledContext = { env?: unknown };
+type ScheduledContext = { env?: unknown; controller?: { cron?: string } };
 type HookRegistry = {
   hook: (name: "cloudflare:scheduled", fn: (ctx: ScheduledContext) => Promise<void>) => unknown;
 };
@@ -28,8 +33,15 @@ type HookRegistry = {
 export function registerBillingCron(
   hooks: HookRegistry,
   run: (env: CronEnv) => Promise<unknown> = runDailyBillingCron,
+  runTrial: () => Promise<unknown> = runTrialCronSafely,
 ): void {
-  hooks.hook("cloudflare:scheduled", async ({ env }) => {
+  hooks.hook("cloudflare:scheduled", async ({ env, controller }) => {
+    // Dois despertadores no wrangler.jsonc: o da cobrança, uma vez por dia, e
+    // o do teste grátis, a cada 15 minutos. Sem identificação = o da cobrança.
+    if (controller?.cron && controller.cron !== DAILY_BILLING_CRON) {
+      await runTrial();
+      return;
+    }
     await run((env ?? {}) as CronEnv);
   });
 }

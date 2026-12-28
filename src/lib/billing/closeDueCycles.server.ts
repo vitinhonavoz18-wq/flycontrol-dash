@@ -5,6 +5,7 @@ import { reconcileOverdueInvoices } from "@/lib/billing/collections.server";
 import { recoverInvoiceCharges } from "@/lib/billing/invoiceRecovery.server";
 import { reconcileOpenCheckoutIntents } from "@/lib/billing/intentPayment.server";
 import { asBillingDb } from "@/lib/billing/supabaseBridge";
+import { expireDueTrials } from "@/lib/billing/trialCron.server";
 
 /**
  * O trabalho do fechamento diário, sem a porta HTTP na frente.
@@ -57,6 +58,10 @@ export type CloseDueCyclesOutcome =
 export async function closeDueCycles(): Promise<CloseDueCyclesOutcome> {
   const db = asBillingDb(supabaseAdmin);
   const nowIso = new Date().toISOString();
+
+  // Testes de 48 horas vencidos primeiro: eles pausam a loja, não viram
+  // cobrança. (O despertador de 15 em 15 minutos já faz isto; aqui é a rede.)
+  await expireDueTrials(db);
 
   const { data, error } = await db
     .from("billing_cycles")

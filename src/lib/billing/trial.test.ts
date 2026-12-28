@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  TRIAL_DURATION_DAYS,
+  DEFAULT_TRIAL_HOURS,
   TRIAL_PLAN_CODE,
-  buildTrialTimeline,
   calculateTrialProgress,
   computeCycleStartAfter,
   computeTrialEnd,
   deriveSubscriptionPhase,
   formatTrialDate,
+  trialDurationLabel,
 } from "./trial";
 import { PLAN_PRICING } from "./plans";
 import { isOperational } from "./subscriptionStatus";
@@ -18,30 +18,46 @@ const sql = () => readFileSync(MIGRATION, "utf8");
 
 const DIA = 86_400_000;
 
-describe("30 dias sao 30 dias", () => {
-  it("o fim do periodo cai exatamente 30 dias depois do inicio", () => {
-    const inicio = new Date("2026-08-20T12:00:00.000Z");
-    const fim = computeTrialEnd(inicio);
-    expect(fim.getTime() - inicio.getTime()).toBe(30 * DIA);
+const MIGRATION_48H = "supabase/migrations/20261224120000_teste_gratis_48_horas.sql";
+
+describe("48 horas sao 48 horas", () => {
+  it("o fim do periodo cai exatamente 48 horas depois do inicio", () => {
+    const inicio = new Date("2026-04-10T17:35:00.000Z");
+    expect(DEFAULT_TRIAL_HOURS).toBe(48);
+    expect(computeTrialEnd(inicio).toISOString()).toBe("2026-04-12T17:35:00.000Z");
   });
 
-  it("fevereiro nao encurta o brinde", () => {
-    // Ancorar no mes daria 28 dias em fevereiro. A promessa e de 30.
-    const inicio = new Date("2026-02-01T00:00:00.000Z");
-    expect(computeTrialEnd(inicio).getTime() - inicio.getTime()).toBe(30 * DIA);
+  it("o banco nasce com a mesma duracao que o codigo", () => {
+    const fonte = readFileSync(MIGRATION_48H, "utf8");
+    expect(fonte).toMatch(/default_trial_hours\s+INTEGER\s+NOT NULL\s+DEFAULT 48/);
   });
 
-  it("o banco usa a mesma duracao que o codigo", () => {
-    // Se o padrao do banco fosse 15 e o do codigo 30, a tela prometeria um
-    // numero e o sistema entregaria outro.
-    expect(TRIAL_DURATION_DAYS).toBe(30);
-    expect(sql()).toContain("p_duration_days INTEGER DEFAULT 30");
+  it("a duracao e dita em horas ate tres dias, e em dias depois", () => {
+    expect(trialDurationLabel(48)).toBe("48 horas");
+    expect(trialDurationLabel(168)).toBe("7 dias");
+    expect(trialDurationLabel(1)).toBe("1 hora");
+  });
+
+  it("nenhuma tela publica ainda promete 30 dias", () => {
+    for (const tela of [
+      "src/routes/index.tsx",
+      "src/routes/__root.tsx",
+      "src/routes/signup.tsx",
+      "src/routes/plans.tsx",
+      "src/routes/presentation.tsx",
+      "src/components/landing/PricingSection.tsx",
+    ]) {
+      expect(readFileSync(tela, "utf8"), tela).not.toMatch(
+        /30\s+dias|TRIAL_DURATION_DAYS|dias\s+gr[aá]tis/i,
+      );
+    }
   });
 });
 
 describe("contador de dias restantes", () => {
   const inicio = new Date("2026-08-01T00:00:00.000Z");
-  const fim = computeTrialEnd(inicio);
+  // Concessao antiga: 30 dias. Quem ja recebeu continua vendo os dias dele.
+  const fim = computeTrialEnd(inicio, 30 * 24);
 
   it("no primeiro dia mostra 30 restantes", () => {
     const p = calculateTrialProgress({ trialStart: inicio, trialEnd: fim, now: inicio });
@@ -83,28 +99,6 @@ describe("contador de dias restantes", () => {
       expect(p.percent).toBeGreaterThanOrEqual(0);
       expect(p.percent).toBeLessThanOrEqual(100);
     }
-  });
-});
-
-describe("linha do tempo mostrada no fim do cadastro", () => {
-  const ativacao = new Date("2026-08-20T15:30:00.000Z");
-  const linha = buildTrialTimeline(ativacao);
-
-  it("o ciclo cobrado comeca quando o gratuito termina", () => {
-    // Um dia de folga entre os dois deixaria pedidos sem ciclo nenhum.
-    expect(linha.usageCycleStart.getTime()).toBe(linha.trialEnd.getTime());
-  });
-
-  it("a primeira cobranca so acontece no fim do ciclo cobrado", () => {
-    expect(linha.firstChargeAt.getTime()).toBe(linha.usageCycleEnd.getTime());
-    // E nunca antes do fim do periodo gratuito.
-    expect(linha.firstChargeAt.getTime()).toBeGreaterThan(linha.trialEnd.getTime());
-  });
-
-  it("a primeira cobranca fica a pelo menos 55 dias do cadastro", () => {
-    // 30 gratuitos + um mes cobrado. E o que sustenta "pague so depois de usar".
-    const dias = (linha.firstChargeAt.getTime() - ativacao.getTime()) / DIA;
-    expect(dias).toBeGreaterThan(55);
   });
 });
 
@@ -221,13 +215,13 @@ describe("nada e cobrado no periodo gratuito", () => {
     expect(fonte).toContain("invoiceId: null");
   });
 
-  it("o fim do periodo gratuito nao bloqueia o sistema", () => {
-    // O cliente continua operando; muda so o que passa a ser contado.
+  it("o teste antigo vira ciclo cobrado; o novo so pausa, e quem pausa e o banco", () => {
     expect(isOperational("free_trial")).toBe(true);
     expect(isOperational("active")).toBe(true);
     const fonte = readFileSync("src/lib/billing/closeCycle.server.ts", "utf8");
     expect(fonte).toContain('status: "active"');
     expect(fonte).not.toContain('status: "suspended"');
+    expect(fonte).toContain('rpc("expire_trial"');
   });
 });
 

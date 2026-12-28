@@ -53,7 +53,7 @@ import { BRAND } from "@/lib/brand";
 const SITE_URL = "https://flydelivery.app/";
 const IMAGEM_DA_PREVIA = "https://flydelivery.app/flydelivery-social-preview.jpg";
 const TITULO = `${BRAND.name} — ${BRAND.tagline}`;
-const DESCRICAO = `${BRAND.description} 30 dias grátis e implementação gratuita.`;
+const DESCRICAO = `${BRAND.description} Comece grátis, com implementação gratuita.`;
 const TEXTO_DA_IMAGEM = "FlyDelivery: seu delivery começa no desejo";
 
 function NotFoundComponent() {

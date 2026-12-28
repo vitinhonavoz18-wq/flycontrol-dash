@@ -1,7 +1,30 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { primeirosPassos, quantosFeitos, tudoFeito } from "./primeirosPassos";
+import {
+  lojaPronta,
+  primeirosPassos,
+  progressoDaLoja,
+  sinaisDaFicha,
+  tudoFeito,
+  type SinaisDaLoja,
+} from "./primeirosPassos";
+
+const NADA: SinaisDaLoja = {
+  onboardingConcluido: false,
+  produtos: 0,
+  lojaIdentificada: false,
+  temPagamento: false,
+  cardapioPublicado: false,
+  pedidos: 0,
+  temLogo: false,
+  temHorario: false,
+  temEntregaOuRetirada: false,
+  soAtendeNaMesa: false,
+  cardapioPersonalizado: false,
+  linkCompartilhado: false,
+  pedidoSimulado: false,
+};
 
 /**
  * As travas do onboarding que não dá para conferir só olhando a tela.
@@ -119,7 +142,13 @@ describe("o servidor do onboarding", () => {
 });
 
 describe('a lista "Prepare sua loja"', () => {
-  const cheio = {
+  const cheio: SinaisDaLoja = {
+    ...NADA,
+    temLogo: true,
+    temHorario: true,
+    temEntregaOuRetirada: true,
+    cardapioPersonalizado: true,
+    linkCompartilhado: true,
     onboardingConcluido: true,
     produtos: 12,
     lojaIdentificada: true,
@@ -133,16 +162,9 @@ describe('a lista "Prepare sua loja"', () => {
   });
 
   it("nenhum passo se marca sozinho: tudo vem de um dado real", () => {
-    const vazio = {
-      onboardingConcluido: false,
-      produtos: 0,
-      lojaIdentificada: false,
-      temPagamento: false,
-      cardapioPublicado: false,
-      pedidos: 0,
-    };
+    const vazio = NADA;
     expect(primeirosPassos(vazio).every((p) => !p.feito)).toBe(true);
-    expect(quantosFeitos(vazio).feitos).toBe(0);
+    expect(progressoDaLoja(vazio)).toEqual({ feitos: 0, total: 9, percent: 0 });
   });
 
   it("o passo do cardápio leva para o cardápio", () => {
@@ -155,14 +177,7 @@ describe('a lista "Prepare sua loja"', () => {
     // Passo sem destino vira texto morto na tela: o dono clica, nada acontece
     // e não há como descobrir o que fazer. Foi exatamente isso que travou o
     // "Conhecemos seu estabelecimento" — o único sem destino da lista.
-    const nada = {
-      onboardingConcluido: false,
-      produtos: 0,
-      lojaIdentificada: false,
-      temPagamento: false,
-      cardapioPublicado: false,
-      pedidos: 0,
-    };
+    const nada = NADA;
 
     // "Receba seu primeiro pedido" é a exceção legítima: não existe tela que
     // faça um cliente pedir — quem completa esse passo é o cliente, não o dono.
@@ -171,6 +186,41 @@ describe('a lista "Prepare sua loja"', () => {
       .filter((p) => !p.para);
 
     expect(semDestino).toEqual([]);
+  });
+
+  it("mostra o percentual de verdade", () => {
+    expect(progressoDaLoja({ ...cheio, temLogo: false, pedidos: 0 }).percent).toBe(78);
+    expect(progressoDaLoja(cheio).percent).toBe(100);
+  });
+
+  it("quem só atende na mesa não é cobrado de configurar entrega", () => {
+    const mesa = { ...cheio, temEntregaOuRetirada: false, soAtendeNaMesa: true };
+    expect(primeirosPassos(mesa).some((p) => p.id === "entrega")).toBe(false);
+    expect(tudoFeito(mesa)).toBe(true);
+  });
+
+  it("o pedido de treino do guia conta como pedido simulado", () => {
+    expect(tudoFeito({ ...cheio, pedidos: 0, pedidoSimulado: true })).toBe(true);
+  });
+
+  it("faltar logomarca não adia o início da contagem do CENTS", () => {
+    expect(lojaPronta({ ...cheio, temLogo: false, cardapioPersonalizado: false })).toBe(true);
+    expect(lojaPronta({ ...cheio, pedidos: 0, pedidoSimulado: true })).toBe(false);
+  });
+
+  it("cor e modelo de fábrica não contam como cardápio personalizado", () => {
+    const resto = {
+      produtos: 0,
+      pedidos: 0,
+      cardapioPublicado: false,
+      linkCompartilhado: false,
+      pedidoSimulado: false,
+    };
+    const fabrica = { primary_color: "#FF7A00", selected_template: "black" };
+    expect(sinaisDaFicha(fabrica, resto).cardapioPersonalizado).toBe(false);
+    expect(
+      sinaisDaFicha({ ...fabrica, primary_color: "#0055aa" }, resto).cardapioPersonalizado,
+    ).toBe(true);
   });
 
   it("o passo do questionário saiu da lista", () => {
@@ -185,14 +235,7 @@ describe('a lista "Prepare sua loja"', () => {
 
   it("todo passo que sobrou continua vindo de um dado real", () => {
     // A regra da lista não mudou: nada se marca sozinho.
-    const vazio = primeirosPassos({
-      ...cheio,
-      produtos: 0,
-      lojaIdentificada: false,
-      temPagamento: false,
-      cardapioPublicado: false,
-      pedidos: 0,
-    });
+    const vazio = primeirosPassos({ ...NADA, onboardingConcluido: true });
     expect(vazio.every((p) => !p.feito)).toBe(true);
     expect(vazio.length).toBeGreaterThan(0);
   });

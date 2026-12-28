@@ -36,7 +36,11 @@ import { openFirstCycle } from "@/lib/billing/activateSubscription.server";
 import { pizzeriaAccessStatusFor } from "@/lib/billing/collections";
 import { createInfinityPayCheckoutLink, infinityPayHandle } from "@/lib/billing/infinitypay/api";
 import { PRIVACY_VERSION } from "@/lib/legal/privacy";
-import { TRIAL_DENIAL_MESSAGES, grantFreeTrial } from "@/lib/billing/trial.server";
+import {
+  TRIAL_DENIAL_MESSAGES,
+  grantFreeTrial,
+  requirePlanWithoutTrial,
+} from "@/lib/billing/trial.server";
 import { provisionAndForget } from "@/lib/provisioning/ensureProvisioned.server";
 import { isSignupDebugEnabled, withDiagnostics } from "./diagnostics";
 import { checkAndRecordSignupAttempt, currentRequestIp } from "./rateLimit.server";
@@ -91,7 +95,7 @@ export type SignupResult = {
   companyId: string;
   companyName: string;
   planCode: PlanCode;
-  subscriptionStatus: "pending_activation" | "free_trial" | "active" | null;
+  subscriptionStatus: "pending_activation" | "free_trial" | "active" | "expired" | null;
   /**
    * Para onde mandar o cliente pagar, quando o checkout do plano está
    * configurado. Nulo mantém o fluxo anterior: cadastro concluído e ativação
@@ -108,7 +112,7 @@ export type SignupResult = {
   trial: { startsAt: string; endsAt: string } | null;
   /**
    * Motivo, em português, de o período gratuito não ter sido liberado.
-   * O caso normal é o e-mail ou o CNPJ já ter usado os 30 dias antes.
+   * O caso normal é o e-mail ou o CNPJ já ter usado o período gratuito antes.
    */
   trialDenied: string | null;
 };
@@ -699,13 +703,13 @@ export const createAccount = createServerFn({ method: "POST" })
 
       const subscriptionId = (subscription as { id: string }).id;
 
-      // ---- 4. Período gratuito de 30 dias ---------------------------------
+      // ---- 4. Período gratuito --------------------------------------------
       // Quem concede é o banco. Aqui só pedimos e lemos a resposta — o
       // aplicativo não tem como dizer "pode" quando o banco disse "não".
       //
       // O Premium Anual NÃO passa pelo período grátis: a tela de contratação
-      // promete "Total a pagar hoje: R$ 598,80" e "12 meses de acesso". Dar 30
-      // dias grátis e só cobrar no fim abriria um ciclo de 12 meses sem
+      // promete "Total a pagar hoje: R$ 598,80" e "12 meses de acesso". Dar
+      // horas grátis e só cobrar no fim abriria um ciclo de 12 meses sem
       // pagamento — é entregar o ano inteiro fiado.
       const trial: Awaited<ReturnType<typeof grantFreeTrial>> =
         PLAN_PRICING[planCode].billingIntervalMonths === 12
@@ -718,7 +722,7 @@ export const createAccount = createServerFn({ method: "POST" })
 
       if (trial.granted) {
         // Conta ativa desde o primeiro minuto: o cardápio digital nasce junto,
-        // porque prometer 30 dias e entregar um sistema pela metade seria pior
+        // porque prometer um teste e entregar um sistema pela metade seria pior
         // do que não prometer nada.
         await provisionAndForget(companyId);
 
@@ -743,7 +747,21 @@ export const createAccount = createServerFn({ method: "POST" })
       // - CENTS não cobra mais nada para começar. Não há o que pagar, então
       //   não há por que segurar a conta: ela nasce ativa e a cobrança só
       //   aparece no fim do ciclo, em cima dos pedidos que entraram.
+      //   Só que o teste já foi usado, então o cliente precisa DIZER que quer o
+      //   plano: a loja nasce salva e pausada, na tela de escolha de plano.
       if (!planRequiresUpfrontPayment(planCode)) {
+        if (await requirePlanWithoutTrial(subscriptionId)) {
+          await provisionAndForget(companyId);
+          return await concluir({
+            companyId,
+            companyName: company.name,
+            planCode,
+            subscriptionStatus: "expired",
+            checkout: null,
+            trial: null,
+            trialDenied: TRIAL_DENIAL_MESSAGES[trial.reason],
+          });
+        }
         const ativou = await activateWithoutPayment(db, companyId, subscriptionId, planCode);
         if (ativou) {
           await provisionAndForget(companyId);

@@ -1,3 +1,4 @@
+import { MENSAGEM_LOJA_INDISPONIVEL, lojaPausadaPorTeste } from "@/lib/billing/trialAccess.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
@@ -90,12 +91,16 @@ export const Route = createFileRoute("/api/public/open-table-session")({
               { status: 404, headers: cors },
             );
           }
-          if (pz.is_active === false || pz.subscription_status === "suspended") {
+          if (
+            pz.is_active === false ||
+            pz.subscription_status === "suspended" ||
+            (await lojaPausadaPorTeste(pz.id))
+          ) {
             return new Response(
               JSON.stringify({
                 success: false,
                 error: "inactive_restaurant",
-                message: "Este restaurante está temporariamente inativo",
+                message: MENSAGEM_LOJA_INDISPONIVEL,
               }),
               { status: 403, headers: cors },
             );

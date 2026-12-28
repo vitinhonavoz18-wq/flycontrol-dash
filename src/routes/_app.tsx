@@ -16,6 +16,9 @@ import { PrimeiroPedidoPresente } from "@/components/onboarding/PrimeiroPedidoPr
 import { FaturaEmAbertoPopup } from "@/components/billing/FaturaEmAbertoPopup";
 import { PlanProvider, usePlan } from "@/lib/plan-context";
 import { itemEstaAtivo, montarMenu } from "@/lib/navegacao";
+import { TrialProvider, useTrial } from "@/components/trial/TrialProvider";
+import { ReactivationScreen } from "@/components/trial/ReactivationScreen";
+import { pathOpenWhenBlocked } from "@/lib/billing/trialClock";
 
 /** Chave no navegador que lembra se o menu lateral está recolhido. */
 const CHAVE_MENU_RECOLHIDO = "flydelivery.menu-recolhido";
@@ -25,14 +28,28 @@ export const Route = createFileRoute("/_app")({ component: AppLayout });
 function AppLayout() {
   return (
     <PlanProvider>
-      <AppLayoutInner />
+      <AppLayoutWithTrial />
     </PlanProvider>
   );
 }
 
+function AppLayoutWithTrial() {
+  const { user, isSuperAdmin } = useAuth();
+  const { companyId } = usePlan();
+  return (
+    <TrialProvider companyId={companyId} enabled={!!user && !isSuperAdmin}>
+      <AppLayoutInner />
+    </TrialProvider>
+  );
+}
+
 function AppLayoutInner() {
+  const trial = useTrial();
+  // Teste encerrado, mas com pedido na cozinha: o dono abre o quadro para
+  // terminar o que já começou. Pedido novo o banco não deixa entrar.
+  const [concluindoPedidos, setConcluindoPedidos] = useState(false);
   const { user, loading, isSuperAdmin, signOut } = useAuth();
-  const { hasFeature } = usePlan();
+  const { hasFeature, loading: carregandoPlano } = usePlan();
   const { theme, setTheme } = useTheme();
   const nav = useNavigate();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -151,12 +168,34 @@ function AppLayoutInner() {
     (pizzeriaStatus.subscription_status === "suspended" || !pizzeriaStatus.is_active);
   const isBlocked = isSuspended && !isSuperAdmin && !isHardcodedAdmin;
 
+  // Teste grátis encerrado sem plano: a tela de reativação, e não "suspensa".
+  // Vem antes porque o cadastro da loja também fica marcado como parado.
+  if (isBlocked && (carregandoPlano || trial.loading)) return <BrandLoader />;
+  const testeEncerrado = trial.situation === "blocked" && !isHardcodedAdmin;
+  const verPedidos =
+    concluindoPedidos && (path.startsWith("/dashboard") || path.startsWith("/search-orders"));
+  if (testeEncerrado && !pathOpenWhenBlocked(path) && !verPedidos) {
+    return (
+      <ReactivationScreen
+        onFinishOrders={() => {
+          setConcluindoPedidos(true);
+          nav({ to: "/dashboard" });
+        }}
+        onSignOut={() => void signOut().then(() => nav({ to: "/login" }))}
+      />
+    );
+  }
+
   // We block if inactive, not super admin, and trying to access anything other than docs or if explicitly blocked
   // "/billing" também escapa do bloqueio: é lá que a fatura em atraso tem o
   // botão de pagamento. Bloquear essa página junto trancaria quem foi
   // suspenso por falta de pagamento numa tela sem nenhum jeito de pagar.
   const shouldBlock =
-    isBlocked && !path.startsWith("/admin") && path !== "/docs" && path !== "/billing";
+    isBlocked &&
+    !testeEncerrado &&
+    !path.startsWith("/admin") &&
+    path !== "/docs" &&
+    path !== "/billing";
 
   if (shouldBlock) {
     return (
@@ -483,7 +522,9 @@ function AppLayoutInner() {
           Quem decide se ele aparece é o servidor, a cada leitura, olhando a
           loja de verdade. Administrador da plataforma não tem loja para
           configurar e nunca vê o guia. */}
-      <GuiaDeConfiguracao habilitado={!isSuperAdmin} tenantId={pizzeriaStatus?.id ?? null} />
+      {!testeEncerrado && (
+        <GuiaDeConfiguracao habilitado={!isSuperAdmin} tenantId={pizzeriaStatus?.id ?? null} />
+      )}
       {!showAdmin && pizzeriaStatus && (
         <PrimeiroPedidoPresente key={pizzeriaStatus.id} companyId={pizzeriaStatus.id} />
       )}

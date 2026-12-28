@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import { runDailyBillingCron } from "./dailyCron";
+import { DAILY_BILLING_CRON, runDailyBillingCron } from "./dailyCron";
 import { registerBillingCron } from "../../nitro/billingCron.plugin";
 import type { CloseDueCyclesOutcome } from "./closeDueCycles.server";
 
@@ -70,5 +70,28 @@ describe("plugin do Nitro", () => {
     const env = { BILLING_CRON_SECRET: "s" };
     await handlers.get("cloudflare:scheduled")!({ env });
     expect(run).toHaveBeenCalledWith(env);
+  });
+
+  it("o despertador de 15 minutos cuida do teste e nunca dispara cobrança", async () => {
+    const handlers = new Map<
+      string,
+      (ctx: { env?: unknown; controller?: { cron?: string } }) => Promise<void>
+    >();
+    const billing = vi.fn(async () => undefined);
+    const trial = vi.fn(async () => undefined);
+    registerBillingCron({ hook: (name, fn) => handlers.set(name, fn) }, billing, trial);
+    const fire = handlers.get("cloudflare:scheduled")!;
+
+    await fire({ env: {}, controller: { cron: "*/15 * * * *" } });
+    expect(trial).toHaveBeenCalledTimes(1);
+    expect(billing).not.toHaveBeenCalled();
+
+    await fire({ env: {}, controller: { cron: DAILY_BILLING_CRON } });
+    expect(billing).toHaveBeenCalledTimes(1);
+    expect(trial).toHaveBeenCalledTimes(1);
+  });
+
+  it("o horário da cobrança é o mesmo no código e na configuração", () => {
+    expect(readFileSync("wrangler.jsonc", "utf8")).toContain(`"${DAILY_BILLING_CRON}"`);
   });
 });

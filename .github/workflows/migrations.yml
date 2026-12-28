@@ -73,7 +73,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
-          version: latest
+          # Versão fixa: com "latest" ele consulta o GitHub a cada execução e já
+          # parou por limite de consultas, sem chegar ao banco.
+          version: 3.8.0
 
       - name: Ligar ao projeto
         env:

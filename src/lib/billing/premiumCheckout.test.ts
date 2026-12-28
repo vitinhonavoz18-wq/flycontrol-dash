@@ -119,6 +119,14 @@ describe("quem pode contratar pelo painel (sem cobrança duplicada)", () => {
     expect(decidePremiumPurchase(trial, "premium")).toMatchObject({ ok: false });
   });
 
+  it("no teste de 48 horas nada está contratado: qualquer Premium pode ser escolhido", () => {
+    for (const status of ["free_trial", "expired"]) {
+      const trial = { planCode: "premium", status, trialRequiresPlan: true };
+      expect(decidePremiumPurchase(trial, "premium").ok, status).toBe(true);
+      expect(decidePremiumPurchase(trial, "premium_anual").ok, status).toBe(true);
+    }
+  });
+
   it("Premium ainda não pago pode pagar agora (mensal ou anual)", () => {
     const pendente = { planCode: "premium", status: "pending_activation" };
     expect(decidePremiumPurchase(pendente, "premium").ok).toBe(true);

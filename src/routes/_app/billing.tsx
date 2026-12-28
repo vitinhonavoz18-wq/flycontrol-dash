@@ -37,6 +37,8 @@ import {
   type SubscriptionStatus,
 } from "@/lib/billing/subscriptionStatus";
 import { asBillingDb } from "@/lib/billing/supabaseBridge";
+import { TrialPlanSection } from "@/components/trial/TrialPlanSection";
+import { useTrial } from "@/components/trial/TrialProvider";
 import {
   conferirPagamentoDaFatura,
   getFaturaEmAberto,
@@ -177,6 +179,10 @@ function BillingPage() {
   // e o lojista veria um preço piscar na tela.
   const [centsPronto, setCentsPronto] = useState(false);
   const comFaixas = cents?.comFaixas === true;
+  // Teste de 48 horas (valendo ou encerrado): esta tela vira a de escolher o
+  // plano. Teste antigo, de 30 dias, segue com os quadros de sempre.
+  const { situation } = useTrial();
+  const escolhendoPlano = situation === "trial" || situation === "blocked";
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -598,8 +604,10 @@ function BillingPage() {
           de preço novo para quem está numa versão antiga (ex.: R$ 375,00). */}
       {!isUsageBased && snapshot.status === "active" && <TrocaDePlanoAgendada />}
 
-      {/* Período grátis em andamento. */}
-      {snapshot.phase === "free_trial" && snapshot.trial && (
+      {escolhendoPlano && <TrialPlanSection onContracted={() => void load()} />}
+
+      {/* Período grátis em andamento (concessões antigas e plano já contratado). */}
+      {!escolhendoPlano && snapshot.phase === "free_trial" && snapshot.trial && (
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="space-y-4 p-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
@@ -650,8 +658,7 @@ function BillingPage() {
             </dl>
 
             <p className="rounded-lg bg-background/60 p-3 text-sm text-muted-foreground">
-              Você tem {snapshot.trial.durationDays} dias grátis. Os pedidos feitos nesse período
-              ficam isentos.{" "}
+              Os pedidos feitos nesse período ficam isentos.{" "}
               {snapshot.firstChargeAt ? (
                 <>
                   A primeira mensalidade será emitida em{" "}
@@ -861,7 +868,7 @@ function BillingPage() {
       {/* Área de upgrade. O PREMIUM saiu da porta de entrada e passou a morar
           aqui: quem já usa o sistema sabe o que está comprando, quem acabou de
           chegar não precisa escolher plano antes de ver a ferramenta. */}
-      {missingFeatures.length > 0 && (
+      {!escolhendoPlano && missingFeatures.length > 0 && (
         <section className="space-y-4" aria-labelledby="upgrade-premium">
           <div>
             <h2 id="upgrade-premium" className="text-lg font-black">
@@ -913,7 +920,8 @@ function BillingPage() {
 
       {/* Premium Mensal ainda não pago (grátis ou aguardando pagamento): pode
           ir direto para o anual. Quem já paga o Premium troca com a equipe. */}
-      {!isUsageBased &&
+      {!escolhendoPlano &&
+        !isUsageBased &&
         !isAnnual &&
         (snapshot.status === "free_trial" ||
           snapshot.status === "pending_activation" ||

@@ -248,6 +248,9 @@ function EfeitoNoPlanoAtual({
   } else if (current.status === "free_trial") {
     texto =
       "Hoje você está no período grátis do Premium Mensal. Ele termina na confirmação do pagamento, sem nenhuma cobrança por ele.";
+  } else if (current.status === "expired") {
+    texto =
+      "Seu período gratuito terminou. Na confirmação do pagamento, sua loja volta a funcionar na hora, com tudo o que você já configurou.";
   } else if (current.status === "pending_activation" || current.status === "pending_payment") {
     texto = "Sua assinatura ainda não foi paga. Este pagamento é o que ativa o plano.";
   }

@@ -75,6 +75,7 @@ export type PremiumOffer = {
 type SubRow = {
   id: string;
   status: string;
+  trial_requires_plan?: boolean;
   plans: { code: string; name: string } | null;
   plan_price_versions: { monthly_fee_cents: number; billing_interval_months: number | null } | null;
   billing_cycles: { cycle_end: string } | null;
@@ -96,7 +97,7 @@ async function loadCurrentSubscription(db: BillingDb, companyId: string): Promis
   const { data } = await db
     .from("subscriptions")
     .select(
-      "id, status, plans(code, name), plan_price_versions(monthly_fee_cents, billing_interval_months), " +
+      "id, status, trial_requires_plan, plans(code, name), plan_price_versions(monthly_fee_cents, billing_interval_months), " +
         "billing_cycles!subscriptions_current_cycle_fkey(cycle_end)",
     )
     .eq("company_id", companyId)
@@ -106,7 +107,13 @@ async function loadCurrentSubscription(db: BillingDb, companyId: string): Promis
 }
 
 function toCurrent(sub: SubRow | null): CurrentSubscription {
-  return sub ? { planCode: sub.plans?.code ?? null, status: sub.status } : null;
+  return sub
+    ? {
+        planCode: sub.plans?.code ?? null,
+        status: sub.status,
+        trialRequiresPlan: sub.trial_requires_plan === true,
+      }
+    : null;
 }
 
 function gatewayReady(): boolean {

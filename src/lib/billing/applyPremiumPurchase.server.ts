@@ -44,6 +44,7 @@ export type ApplyResult =
 type SubRow = {
   id: string;
   status: string;
+  trial_requires_plan?: boolean;
   plan_id: string;
   plan_price_version_id: string;
   current_cycle_id: string | null;
@@ -57,6 +58,8 @@ export type ApplyDeps = {
   createCharge: typeof createRecurringCharge;
   updateCompany: (companyId: string, values: Record<string, unknown>) => Promise<void>;
   now: () => Date;
+  /** Tira o "fechado" do cardápio de quem estava com o teste encerrado. */
+  reopenMenus?: () => Promise<void>;
 };
 
 const defaultDeps = (db: BillingDb): ApplyDeps => ({
@@ -71,6 +74,7 @@ const defaultDeps = (db: BillingDb): ApplyDeps => ({
     if (error) throw new Error(`ficha da loja não atualizou: ${error.message}`);
   },
   now: () => new Date(),
+  reopenMenus: async () => (await import("./trialCron.server")).reopenPausedMenus(),
 });
 
 export async function applyPremiumPurchase(
@@ -108,7 +112,9 @@ export async function applyPremiumPurchase(
   // A assinatura da loja (a mais recente, se por acaso houver mais de uma).
   const { data: subsRaw } = await db
     .from("subscriptions")
-    .select("id, status, plan_id, plan_price_version_id, current_cycle_id, plans(code)")
+    .select(
+      "id, status, trial_requires_plan, plan_id, plan_price_version_id, current_cycle_id, plans(code)",
+    )
     .eq("company_id", intent.company_id)
     .order("created_at", { ascending: false })
     .limit(1);
@@ -116,7 +122,13 @@ export async function applyPremiumPurchase(
 
   // 1. A contratação ainda faz sentido?
   const decision = decidePremiumPurchase(
-    sub ? { planCode: sub.plans?.code ?? null, status: sub.status } : null,
+    sub
+      ? {
+          planCode: sub.plans?.code ?? null,
+          status: sub.status,
+          trialRequiresPlan: sub.trial_requires_plan === true,
+        }
+      : null,
     target,
   );
   if (!decision.ok) {
@@ -193,7 +205,9 @@ export async function applyPremiumPurchase(
       })
       .eq("id", sub.id)
       // Ninguém mexeu nela desde a leitura (dois avisos juntos, admin, etc.).
-      .eq("status", sub.status)
+      // Exceção: o teste pode ter vencido no mesmo instante do pagamento. Quem
+      // pagou não pode ficar de fora por um segundo de diferença.
+      .in("status", sub.status === "free_trial" ? ["free_trial", "expired"] : [sub.status])
       .select("id")
       .maybeSingle();
 
@@ -243,6 +257,7 @@ export async function applyPremiumPurchase(
       billing_model: COMPANY_BILLING_MODEL[target],
       subscription_status: "active",
     });
+    await deps.reopenMenus?.();
   } catch (err) {
     // A cobrança já está certa; a liberação das telas fica para a equipe.
     console.error(`[premium] ${String(err)}`);

@@ -131,7 +131,7 @@ describe("o navegador nunca decide a indicação", () => {
       cadastro.indexOf("} catch (err) {", cadastro.indexOf("companyId = company.id;")),
     );
     expect(depoisDaLoja).not.toMatch(/return \{/);
-    expect(depoisDaLoja.match(/return await concluir\(/g)?.length).toBe(5);
+    expect(depoisDaLoja.match(/return await concluir\(/g)?.length).toBe(6);
     // A indicação é ligada uma vez só por cadastro, e no Premium antes do
     // link de pagamento (o desconto de indicação depende dela).
     expect(depoisDaLoja).toMatch(/if \(indicacaoLigada\) return;/);

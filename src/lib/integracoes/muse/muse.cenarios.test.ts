@@ -252,7 +252,9 @@ describe("teste de conexão (sem escrita)", () => {
     const { chave } = await novaChave();
     const guardado = JSON.stringify(db.tables.integration_keys);
     expect(guardado).not.toContain(chave);
-    expect(guardado).not.toContain(chave.split("_").pop()!);
+    // 32 bytes em base64url = 43 caracteres. Cortar por "_" não serve: o
+    // próprio segredo pode ter "_" e sobrar uma letra só.
+    expect(guardado).not.toContain(chave.slice(-43));
     const lista = await listarChaves(db as any);
     expect(JSON.stringify(lista)).not.toContain("key_hash");
   });

@@ -32,12 +32,8 @@ import {
 } from "@/lib/billing/plans";
 import { PRIVACY_VERSION } from "@/lib/legal/privacy";
 import { TERMS_VERSION } from "@/lib/legal/terms";
-import {
-  TRIAL_DURATION_DAYS,
-  TRIAL_PLAN_CODE,
-  buildTrialTimeline,
-  formatTrialDate,
-} from "@/lib/billing/trial";
+import { TRIAL_PLAN_CODE, formatTrialMoment } from "@/lib/billing/trial";
+import { useTrialLabel } from "@/lib/billing/useTrialHours";
 import { createAccount } from "@/lib/signup/signup.functions";
 import { lerConvite } from "@/lib/integracoes/muse/publico.functions";
 import {
@@ -143,6 +139,7 @@ function Field({
 }
 
 function SignupWizard() {
+  const trialLabel = useTrialLabel();
   const { plan: planFromUrl, google: googleFlag, convite } = Route.useSearch();
   const { user: googleUser, signInWithGoogle } = useAuth();
 
@@ -167,6 +164,8 @@ function SignupWizard() {
   const [result, setResult] = useState<{
     companyName: string;
     activationPending: boolean;
+    /** Teste já usado antes: loja salva, esperando a escolha de um plano. */
+    paused: boolean;
     /** Datas reais devolvidas pelo servidor. Nulo quando não houve trial. */
     trial: { startsAt: string; endsAt: string } | null;
     trialDenied: string | null;
@@ -353,11 +352,15 @@ function SignupWizard() {
       // que a tela de conclusão termine em "Entrar no FlyControl" de verdade,
       // e não em mais um formulário de login.
       const jaAtiva = created.subscriptionStatus === "active";
-      const signedIn = created.trial || jaAtiva ? await signInSilently() : false;
+      const signedIn =
+        created.trial || jaAtiva || created.subscriptionStatus === "expired"
+          ? await signInSilently()
+          : false;
 
       setResult({
         companyName: created.companyName,
         activationPending: created.subscriptionStatus === "pending_activation",
+        paused: created.subscriptionStatus === "expired",
         trial: created.trial,
         trialDenied: created.trialDenied,
         active: jaAtiva,
@@ -378,11 +381,7 @@ function SignupWizard() {
 
   // ---- Etapa final A: período gratuito ativo ------------------------------
   if (result?.trial) {
-    // As datas vêm do servidor. A tela apenas deriva as do ciclo seguinte a
-    // partir do fim real do período — nunca recalcula o início.
-    const timeline = buildTrialTimeline(new Date(result.trial.startsAt));
-    const trialEnd = new Date(result.trial.endsAt);
-
+    // As datas vêm do servidor: são as que o bloqueio vai obedecer.
     return (
       <div className="grid min-h-dvh place-items-center bg-background px-4 py-8">
         <Card className="w-full max-w-lg overflow-hidden">
@@ -397,45 +396,36 @@ function SignupWizard() {
             <div className="space-y-1">
               <h1 className="text-xl font-black sm:text-2xl">Seu FlyDelivery está ativo 🎉</h1>
               <p className="text-sm font-semibold text-primary">
-                Seus próximos {TRIAL_DURATION_DAYS} dias são por nossa conta.
+                Seu acesso gratuito de {trialLabel} já começou.
               </p>
               <p className="text-sm text-muted-foreground">{result.companyName}</p>
             </div>
 
             <dl className="space-y-2 rounded-lg border border-border bg-muted/30 p-4 text-left text-sm">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Período grátis</dt>
+                <dt className="text-muted-foreground">Começou em</dt>
                 <dd className="text-right font-semibold">
-                  {formatTrialDate(result.trial.startsAt)} até {formatTrialDate(trialEnd)}
+                  {formatTrialMoment(result.trial.startsAt)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Ciclo cobrado começa em</dt>
-                <dd className="text-right font-semibold">{formatTrialDate(trialEnd)}</dd>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Ciclo cobrado termina em</dt>
-                <dd className="text-right font-semibold">
-                  {formatTrialDate(timeline.usageCycleEnd)}
+                <dt className="text-muted-foreground">Grátis até</dt>
+                <dd className="text-right font-black text-primary">
+                  {formatTrialMoment(result.trial.endsAt)}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
-                <dt className="text-muted-foreground">Primeira cobrança prevista</dt>
-                <dd className="text-right font-black text-primary">
-                  {formatTrialDate(timeline.firstChargeAt)}
-                </dd>
+                <dt className="text-muted-foreground">Cobrança automática</dt>
+                <dd className="text-right font-semibold">Nenhuma</dd>
               </div>
             </dl>
 
             {/* Dizer quando NÃO se cobra é tão importante quanto dizer quanto
                 custa: é o que evita a sensação de cobrança surpresa. */}
             <p className="rounded-lg bg-primary/5 p-3 text-left text-sm text-muted-foreground">
-              Nada é cobrado agora nem durante os {TRIAL_DURATION_DAYS} dias. Depois disso,{" "}
-              {planCode === "cents"
-                ? `cada pedido válido passa a contar ${formatCents(pricing.defaultOrderUnitPriceCents)}`
-                : `a mensalidade passa a ser ${formatCents(pricing.cycleFeeCents)}`}
-              , e a conta é fechada só no fim do ciclo — em{" "}
-              {formatTrialDate(timeline.firstChargeAt)}.
+              Nada é cobrado sem você escolher. Quando quiser, abra “Plano e cobrança” no painel e
+              ative o plano ideal. Se o período terminar antes disso, sua loja pausa e tudo o que
+              você configurou continua salvo.
             </p>
 
             <Button asChild className="h-12 w-full text-base font-bold">
@@ -492,7 +482,8 @@ function SignupWizard() {
                     variant="outline"
                     className="border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
                   >
-                    <Clock className="h-3 w-3" aria-hidden="true" /> Aguardando ativação
+                    <Clock className="h-3 w-3" aria-hidden="true" />{" "}
+                    {result.paused ? "Aguardando escolha do plano" : "Aguardando ativação"}
                   </Badge>
                 )}
               </div>
@@ -508,7 +499,11 @@ function SignupWizard() {
             )}
 
             {/* Nada de dizer que a conta está ativa antes de estar. */}
-            {result.active ? (
+            {result.paused ? (
+              <p className="text-sm text-muted-foreground">
+                Sua loja está salva. Entre no painel e escolha um plano para ativá-la na hora.
+              </p>
+            ) : result.active ? (
               <p className="text-sm text-muted-foreground">
                 Não há nada a pagar para começar: sua conta já está liberada. A cobrança é apenas
                 por pedido válido e a primeira conta fecha ao fim do ciclo.
@@ -522,8 +517,10 @@ function SignupWizard() {
             )}
 
             <Button asChild className="h-12 w-full">
-              <Link to={result.active && result.signedIn ? "/dashboard" : "/login"}>
-                {result.active ? "Entrar no FlyDelivery" : "Voltar ao login"}
+              <Link
+                to={(result.active || result.paused) && result.signedIn ? "/dashboard" : "/login"}
+              >
+                {result.active || result.paused ? "Entrar no FlyDelivery" : "Voltar ao login"}
               </Link>
             </Button>
           </CardContent>
@@ -594,23 +591,24 @@ function SignupWizard() {
               </Badge>
 
               <h1 className="relative text-4xl font-black leading-none tracking-tight sm:text-5xl">
-                {TRIAL_DURATION_DAYS} DIAS
+                <span className="uppercase">{trialLabel}</span>
                 <span className="block text-primary">GRÁTIS</span>
               </h1>
 
               <p className="relative mt-4 text-base font-semibold sm:text-lg">
-                Comece agora. Pague só depois de usar.
+                Experimente o FlyDelivery por {trialLabel} gratuitamente. Depois, escolha o plano
+                ideal para o seu negócio.
               </p>
 
               <p className="relative mt-1 text-sm text-muted-foreground">
-                R$ 0 nos primeiros {TRIAL_DURATION_DAYS} dias
+                Sem necessidade de cartão de crédito.
               </p>
 
               <ul className="relative mx-auto mt-5 grid max-w-sm gap-2 text-left text-sm">
                 {[
                   "Cardápio digital publicado automaticamente",
                   "Pedidos, entregas e financeiro no mesmo painel",
-                  "Sem cartão de crédito para começar",
+                  "Nenhuma cobrança automática no fim do teste",
                   "Sem fidelidade: cancele quando quiser",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2">
@@ -624,26 +622,26 @@ function SignupWizard() {
               </ul>
 
               <Button
-                className="relative mt-6 h-14 w-full text-base font-black tracking-wide transition-transform active:scale-[0.98]"
+                className="relative mt-6 h-14 w-full text-base font-black transition-transform active:scale-[0.98]"
                 onClick={goNext}
               >
-                COMEÇAR GRÁTIS AGORA
+                Começar grátis
                 <ArrowRight className="h-5 w-5" aria-hidden="true" />
               </Button>
             </div>
 
-            {/* O que acontece depois dos 30 dias, dito antes de começar. */}
+            {/* O que acontece depois do teste, dito antes de começar. */}
             <div className="rounded-xl border border-border bg-card p-4">
               <h2 className="flex items-center gap-2 text-sm font-bold">
                 <CalendarClock className="h-4 w-4 text-primary" aria-hidden="true" />
-                Depois dos {TRIAL_DURATION_DAYS} dias
+                Depois de {trialLabel}
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Começa um ciclo em que cada pedido válido conta{" "}
+                Você escolhe o plano. No CENTS, cada pedido válido conta{" "}
                 <strong className="text-foreground">
                   {formatCents(PLAN_PRICING.cents.defaultOrderUnitPriceCents)}
                 </strong>
-                . Ao atingir {PLAN_PRICING.cents.promotionThresholdOrders} pedidos em um ciclo, o
+                ; ao atingir {PLAN_PRICING.cents.promotionThresholdOrders} pedidos em um ciclo, o
                 próximo cai para{" "}
                 <strong className="text-foreground">
                   {formatCents(PLAN_PRICING.cents.promotionalOrderUnitPriceCents)}
@@ -653,8 +651,8 @@ function SignupWizard() {
               <p className="mt-2 text-sm text-muted-foreground">
                 Não existe taxa de cadastro nem mensalidade:{" "}
                 <strong className="text-foreground">você não paga nada para começar</strong> e a
-                primeira conta só chega no fim do primeiro ciclo cobrado, com os pedidos que
-                entraram.
+                primeira conta só chega no fim do primeiro ciclo depois de ativar o plano. Se
+                preferir não continuar, nada é cobrado e seus dados ficam salvos.
               </p>
               <p className="mt-2 text-xs text-muted-foreground">
                 <Link to="/plans" className="text-primary underline">
@@ -941,26 +939,26 @@ function SignupWizard() {
                 <CardContent className="space-y-3 p-4 text-sm">
                   <h2 className="flex items-center gap-2 text-base font-black">
                     <Gift className="h-5 w-5 text-primary" aria-hidden="true" />
-                    {TRIAL_DURATION_DAYS} dias grátis
+                    {trialLabel} grátis
                   </h2>
                   <div className="flex justify-between gap-2">
                     <span className="text-muted-foreground">Hoje você paga</span>
                     <strong className="text-primary">{formatCents(0)}</strong>
                   </div>
                   <div className="flex justify-between gap-2">
-                    <span className="text-muted-foreground">Nos {TRIAL_DURATION_DAYS} dias</span>
+                    <span className="text-muted-foreground">No período gratuito</span>
                     <strong className="text-primary">{formatCents(0)}</strong>
                   </div>
                   {pricing.billingModel === "monthly_fixed" ? (
                     <div className="flex justify-between gap-2 border-t border-primary/20 pt-2">
-                      <span className="text-muted-foreground">Depois disso</span>
+                      <span className="text-muted-foreground">Se ativar o plano</span>
                       <strong>{formatCents(pricing.cycleFeeCents)} por mês</strong>
                     </div>
                   ) : (
                     <>
                       <div className="flex justify-between gap-2 border-t border-primary/20 pt-2">
                         <span className="text-muted-foreground">
-                          Depois disso, por pedido válido
+                          Se ativar o plano, por pedido válido
                         </span>
                         <strong>{formatCents(pricing.defaultOrderUnitPriceCents)}</strong>
                       </div>
@@ -1084,7 +1082,7 @@ function SignupWizard() {
                   ? "Ativando…"
                   : pagaHoje
                     ? `Ir para o pagamento (${formatCents(pricing.cycleFeeCents)})`
-                    : `Ativar meus ${TRIAL_DURATION_DAYS} dias grátis`}
+                    : "Começar grátis"}
               </Button>
             )}
           </div>

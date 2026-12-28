@@ -61,6 +61,7 @@ import { Route as AppAdminFinanceRouteImport } from './routes/_app/admin/finance
 import { Route as AppAdminFlydeliveryPagamentosRouteImport } from './routes/_app/admin/flydelivery-pagamentos'
 import { Route as AppAdminPizzeriasRouteImport } from './routes/_app/admin/pizzerias'
 import { Route as AppAdminSubscriptionsRouteImport } from './routes/_app/admin/subscriptions'
+import { Route as AppAdminTrialsRouteImport } from './routes/_app/admin/trials'
 import { Route as AppAdminUsersRouteImport } from './routes/_app/admin/users'
 import { Route as AppAdminVitrineSiteRouteImport } from './routes/_app/admin/vitrine-site'
 import { Route as AppAssinarPlanoRouteImport } from './routes/_app/assinar.$plano'
@@ -106,6 +107,7 @@ import { Route as ApiPublicOpenTableSessionRouteImport } from './routes/api/publ
 import { Route as ApiPublicRequestCloseTableRouteImport } from './routes/api/public/request-close-table'
 import { Route as ApiPublicTableSessionStatusRouteImport } from './routes/api/public/table-session-status'
 import { Route as ApiPublicVitrineHeroRouteImport } from './routes/api/public/vitrine-hero'
+import { Route as ApiTrialMessagesRouteImport } from './routes/api/trial.messages'
 import { Route as ApiWebhooksInfinitypayRouteImport } from './routes/api/webhooks.infinitypay'
 import { Route as ApiWebhooksSyncpayRouteImport } from './routes/api/webhooks.syncpay'
 import { Route as ApiWebhooksWhatsappStatusRouteImport } from './routes/api/webhooks.whatsapp-status'
@@ -394,6 +396,11 @@ const AppAdminSubscriptionsRoute = AppAdminSubscriptionsRouteImport.update({
   path: '/subscriptions',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminTrialsRoute = AppAdminTrialsRouteImport.update({
+  id: '/trials',
+  path: '/trials',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminUsersRoute = AppAdminUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -631,6 +638,11 @@ const ApiPublicVitrineHeroRoute = ApiPublicVitrineHeroRouteImport.update({
   path: '/api/public/vitrine-hero',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTrialMessagesRoute = ApiTrialMessagesRouteImport.update({
+  id: '/api/trial/messages',
+  path: '/api/trial/messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksInfinitypayRoute = ApiWebhooksInfinitypayRouteImport.update({
   id: '/api/webhooks/infinitypay',
   path: '/api/webhooks/infinitypay',
@@ -833,6 +845,7 @@ export interface FileRoutesByFullPath {
   '/admin/flydelivery-pagamentos': typeof AppAdminFlydeliveryPagamentosRoute
   '/admin/pizzerias': typeof AppAdminPizzeriasRoute
   '/admin/subscriptions': typeof AppAdminSubscriptionsRoute
+  '/admin/trials': typeof AppAdminTrialsRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/admin/vitrine-site': typeof AppAdminVitrineSiteRoute
   '/assinar/$plano': typeof AppAssinarPlanoRoute
@@ -876,6 +889,7 @@ export interface FileRoutesByFullPath {
   '/api/public/request-close-table': typeof ApiPublicRequestCloseTableRoute
   '/api/public/table-session-status': typeof ApiPublicTableSessionStatusRoute
   '/api/public/vitrine-hero': typeof ApiPublicVitrineHeroRoute
+  '/api/trial/messages': typeof ApiTrialMessagesRoute
   '/api/webhooks/infinitypay': typeof ApiWebhooksInfinitypayRoute
   '/api/webhooks/syncpay': typeof ApiWebhooksSyncpayRoute
   '/api/webhooks/whatsapp-status': typeof ApiWebhooksWhatsappStatusRoute
@@ -953,6 +967,7 @@ export interface FileRoutesByTo {
   '/admin/flydelivery-pagamentos': typeof AppAdminFlydeliveryPagamentosRoute
   '/admin/pizzerias': typeof AppAdminPizzeriasRoute
   '/admin/subscriptions': typeof AppAdminSubscriptionsRoute
+  '/admin/trials': typeof AppAdminTrialsRoute
   '/admin/users': typeof AppAdminUsersRoute
   '/admin/vitrine-site': typeof AppAdminVitrineSiteRoute
   '/assinar/$plano': typeof AppAssinarPlanoRoute
@@ -996,6 +1011,7 @@ export interface FileRoutesByTo {
   '/api/public/request-close-table': typeof ApiPublicRequestCloseTableRoute
   '/api/public/table-session-status': typeof ApiPublicTableSessionStatusRoute
   '/api/public/vitrine-hero': typeof ApiPublicVitrineHeroRoute
+  '/api/trial/messages': typeof ApiTrialMessagesRoute
   '/api/webhooks/infinitypay': typeof ApiWebhooksInfinitypayRoute
   '/api/webhooks/syncpay': typeof ApiWebhooksSyncpayRoute
   '/api/webhooks/whatsapp-status': typeof ApiWebhooksWhatsappStatusRoute
@@ -1080,6 +1096,7 @@ export interface FileRoutesById {
   '/_app/admin/flydelivery-pagamentos': typeof AppAdminFlydeliveryPagamentosRoute
   '/_app/admin/pizzerias': typeof AppAdminPizzeriasRoute
   '/_app/admin/subscriptions': typeof AppAdminSubscriptionsRoute
+  '/_app/admin/trials': typeof AppAdminTrialsRoute
   '/_app/admin/users': typeof AppAdminUsersRoute
   '/_app/admin/vitrine-site': typeof AppAdminVitrineSiteRoute
   '/_app/assinar/$plano': typeof AppAssinarPlanoRoute
@@ -1123,6 +1140,7 @@ export interface FileRoutesById {
   '/api/public/request-close-table': typeof ApiPublicRequestCloseTableRoute
   '/api/public/table-session-status': typeof ApiPublicTableSessionStatusRoute
   '/api/public/vitrine-hero': typeof ApiPublicVitrineHeroRoute
+  '/api/trial/messages': typeof ApiTrialMessagesRoute
   '/api/webhooks/infinitypay': typeof ApiWebhooksInfinitypayRoute
   '/api/webhooks/syncpay': typeof ApiWebhooksSyncpayRoute
   '/api/webhooks/whatsapp-status': typeof ApiWebhooksWhatsappStatusRoute
@@ -1207,6 +1225,7 @@ export interface FileRouteTypes {
     | '/admin/flydelivery-pagamentos'
     | '/admin/pizzerias'
     | '/admin/subscriptions'
+    | '/admin/trials'
     | '/admin/users'
     | '/admin/vitrine-site'
     | '/assinar/$plano'
@@ -1250,6 +1269,7 @@ export interface FileRouteTypes {
     | '/api/public/request-close-table'
     | '/api/public/table-session-status'
     | '/api/public/vitrine-hero'
+    | '/api/trial/messages'
     | '/api/webhooks/infinitypay'
     | '/api/webhooks/syncpay'
     | '/api/webhooks/whatsapp-status'
@@ -1327,6 +1347,7 @@ export interface FileRouteTypes {
     | '/admin/flydelivery-pagamentos'
     | '/admin/pizzerias'
     | '/admin/subscriptions'
+    | '/admin/trials'
     | '/admin/users'
     | '/admin/vitrine-site'
     | '/assinar/$plano'
@@ -1370,6 +1391,7 @@ export interface FileRouteTypes {
     | '/api/public/request-close-table'
     | '/api/public/table-session-status'
     | '/api/public/vitrine-hero'
+    | '/api/trial/messages'
     | '/api/webhooks/infinitypay'
     | '/api/webhooks/syncpay'
     | '/api/webhooks/whatsapp-status'
@@ -1453,6 +1475,7 @@ export interface FileRouteTypes {
     | '/_app/admin/flydelivery-pagamentos'
     | '/_app/admin/pizzerias'
     | '/_app/admin/subscriptions'
+    | '/_app/admin/trials'
     | '/_app/admin/users'
     | '/_app/admin/vitrine-site'
     | '/_app/assinar/$plano'
@@ -1496,6 +1519,7 @@ export interface FileRouteTypes {
     | '/api/public/request-close-table'
     | '/api/public/table-session-status'
     | '/api/public/vitrine-hero'
+    | '/api/trial/messages'
     | '/api/webhooks/infinitypay'
     | '/api/webhooks/syncpay'
     | '/api/webhooks/whatsapp-status'
@@ -1576,6 +1600,7 @@ export interface RootRouteChildren {
   ApiPublicRequestCloseTableRoute: typeof ApiPublicRequestCloseTableRoute
   ApiPublicTableSessionStatusRoute: typeof ApiPublicTableSessionStatusRoute
   ApiPublicVitrineHeroRoute: typeof ApiPublicVitrineHeroRoute
+  ApiTrialMessagesRoute: typeof ApiTrialMessagesRoute
   ApiWebhooksInfinitypayRoute: typeof ApiWebhooksInfinitypayRoute
   ApiWebhooksSyncpayRoute: typeof ApiWebhooksSyncpayRoute
   ApiWebhooksWhatsappStatusRoute: typeof ApiWebhooksWhatsappStatusRoute
@@ -1957,6 +1982,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminSubscriptionsRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/trials': {
+      id: '/_app/admin/trials'
+      path: '/trials'
+      fullPath: '/admin/trials'
+      preLoaderRoute: typeof AppAdminTrialsRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/users': {
       id: '/_app/admin/users'
       path: '/users'
@@ -2272,6 +2304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicVitrineHeroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/trial/messages': {
+      id: '/api/trial/messages'
+      path: '/api/trial/messages'
+      fullPath: '/api/trial/messages'
+      preLoaderRoute: typeof ApiTrialMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/infinitypay': {
       id: '/api/webhooks/infinitypay'
       path: '/api/webhooks/infinitypay'
@@ -2500,6 +2539,7 @@ interface AppAdminRouteChildren {
   AppAdminFlydeliveryPagamentosRoute: typeof AppAdminFlydeliveryPagamentosRoute
   AppAdminPizzeriasRoute: typeof AppAdminPizzeriasRoute
   AppAdminSubscriptionsRoute: typeof AppAdminSubscriptionsRoute
+  AppAdminTrialsRoute: typeof AppAdminTrialsRoute
   AppAdminUsersRoute: typeof AppAdminUsersRoute
   AppAdminVitrineSiteRoute: typeof AppAdminVitrineSiteRoute
   AppAdminIndexRoute: typeof AppAdminIndexRoute
@@ -2514,6 +2554,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminFlydeliveryPagamentosRoute: AppAdminFlydeliveryPagamentosRoute,
   AppAdminPizzeriasRoute: AppAdminPizzeriasRoute,
   AppAdminSubscriptionsRoute: AppAdminSubscriptionsRoute,
+  AppAdminTrialsRoute: AppAdminTrialsRoute,
   AppAdminUsersRoute: AppAdminUsersRoute,
   AppAdminVitrineSiteRoute: AppAdminVitrineSiteRoute,
   AppAdminIndexRoute: AppAdminIndexRoute,
@@ -2729,6 +2770,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicRequestCloseTableRoute: ApiPublicRequestCloseTableRoute,
   ApiPublicTableSessionStatusRoute: ApiPublicTableSessionStatusRoute,
   ApiPublicVitrineHeroRoute: ApiPublicVitrineHeroRoute,
+  ApiTrialMessagesRoute: ApiTrialMessagesRoute,
   ApiWebhooksInfinitypayRoute: ApiWebhooksInfinitypayRoute,
   ApiWebhooksSyncpayRoute: ApiWebhooksSyncpayRoute,
   ApiWebhooksWhatsappStatusRoute: ApiWebhooksWhatsappStatusRoute,

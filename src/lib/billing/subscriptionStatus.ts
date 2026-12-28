@@ -13,7 +13,7 @@
 export const SUBSCRIPTION_STATUSES = [
   "pending_activation",
   "pending_payment",
-  // Os 30 dias por nossa conta. É um estado próprio, e não uma conta de datas
+  // O teste por nossa conta. É um estado próprio, e não uma conta de datas
   // feita em cada tela: assim "está no período grátis" tem uma resposta só, e
   // ela mora no banco.
   "free_trial",
@@ -40,20 +40,19 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
 /**
  * Transições permitidas.
  *
- * `canceled` e `expired` são terminais: uma assinatura encerrada não
- * ressuscita. Voltar a operar exige assinatura nova, para o histórico de
- * cobrança do período encerrado permanecer intacto.
+ * `canceled` e `expired` são terminais para o administrador que troca status à
+ * mão. Quem tira uma loja de `expired` é a contratação de um plano ou uma
+ * prorrogação do teste, cada uma pelo seu caminho, com registro próprio.
  */
 const ALLOWED_TRANSITIONS: Record<SubscriptionStatus, readonly SubscriptionStatus[]> = {
   pending_activation: ["pending_payment", "free_trial", "active", "canceled"],
   // Ativação direta existe porque, sem gateway, quem confirma o pagamento é
   // um administrador — e ele confirma o que já recebeu.
   pending_payment: ["free_trial", "active", "canceled", "expired"],
-  // O fim do período grátis leva a `active`: o cliente continua operando e
-  // passa a acumular pedidos no ciclo cobrado. Nunca há bloqueio automático
-  // aqui — desligar um restaurante porque o brinde acabou seria a pior forma
-  // possível de apresentar a conta.
-  free_trial: ["active", "suspended", "canceled"],
+  // O fim do período grátis tem dois destinos: `active` para quem contratou
+  // (e para os testes antigos, de 30 dias) e `expired` para o teste de 48
+  // horas que acabou sem plano escolhido — a loja pausa, com tudo salvo.
+  free_trial: ["active", "suspended", "canceled", "expired"],
   active: ["past_due", "suspended", "canceled"],
   past_due: ["active", "suspended", "canceled"],
   suspended: ["active", "canceled"],
@@ -107,7 +106,7 @@ export function isTerminalStatus(status: string): boolean {
  * compensando. A suspensão é decisão explícita, não automática.
  */
 export function isOperational(status: string): boolean {
-  // `free_trial` opera igual a uma assinatura paga: prometer 30 dias e
+  // `free_trial` opera igual a uma assinatura paga: prometer um teste e
   // entregar um sistema capado transformaria o brinde em propaganda enganosa.
   return status === "active" || status === "past_due" || status === "free_trial";
 }

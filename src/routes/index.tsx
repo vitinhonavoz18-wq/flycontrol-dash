@@ -10,7 +10,7 @@ import { StepFlow } from "@/components/landing/StepFlow";
 import { HeroFoodShowcase } from "@/components/landing/vitrine/HeroFoodShowcase";
 import { Reveal, SectionHeading, SectionLabel, SectionText } from "@/components/landing/primitivos";
 import { BRAND } from "@/lib/brand";
-import { TRIAL_DURATION_DAYS } from "@/lib/billing/trial";
+import { useTrialLabel } from "@/lib/billing/useTrialHours";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/")({
         name: "description",
         content:
           "Pedidos, clientes, cardápio, operação e financeiro em uma plataforma só. " +
-          `${TRIAL_DURATION_DAYS} dias grátis e implementação gratuita.`,
+          "Comece grátis, com implementação gratuita.",
       },
     ],
   }),
@@ -218,6 +218,7 @@ function Landing() {
  * importa — a vontade de começar.
  */
 function Hero() {
+  const trialLabel = useTrialLabel();
   return (
     <section
       aria-labelledby="hero-titulo"
@@ -305,7 +306,7 @@ function Hero() {
           </div>
 
           <p className="mt-6 text-[13px]" style={{ color: "var(--fly-text-muted)" }}>
-            {TRIAL_DURATION_DAYS} dias grátis • Implementação gratuita
+            {trialLabel} grátis • Sem cartão de crédito • Implementação gratuita
           </p>
         </div>
       </div>
@@ -347,6 +348,7 @@ function UmaPlataforma() {
 
 /** A última tela: uma frase e um botão, sobre o azul-noturno da marca. */
 function ChamadaFinal() {
+  const trialLabel = useTrialLabel();
   return (
     <section
       aria-labelledby="final-titulo"
@@ -383,12 +385,12 @@ function ChamadaFinal() {
               outlineColor: "var(--fly-primary)",
             }}
           >
-            Começar {TRIAL_DURATION_DAYS} dias grátis
+            Começar grátis
           </Link>
         </div>
 
         <p className="mt-5 text-[13px]" style={{ color: "var(--fly-text-muted)" }}>
-          Implementação gratuita
+          {trialLabel} para experimentar • Implementação gratuita
         </p>
       </Reveal>
     </section>

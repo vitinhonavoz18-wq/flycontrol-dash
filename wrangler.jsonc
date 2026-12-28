@@ -8,6 +8,8 @@
   // InfinityPay. Roda 08:00 UTC = 05:00 no horário de Brasília, fora do
   // horário de pico do restaurante.
   "triggers": {
-    "crons": ["0 8 * * *"],
+    // O segundo (a cada 15 minutos) cuida do fim do teste grátis de 48 horas.
+    // O primeiro precisa ser igual a DAILY_BILLING_CRON em dailyCron.ts.
+    "crons": ["0 8 * * *", "*/15 * * * *"],
   },
 }

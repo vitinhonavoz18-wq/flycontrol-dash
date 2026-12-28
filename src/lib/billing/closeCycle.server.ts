@@ -459,11 +459,31 @@ async function attachAddons(
 }
 
 /**
+ * O teste desta assinatura termina em pausa (regra das 48 horas) ou vira ciclo
+ * cobrado (concessões antigas, de 30 dias)?
+ */
+async function exigePlanoNoFim(
+  db: AdminClient,
+  subscriptionId: string,
+): Promise<boolean | "no_column" | "read_failed"> {
+  const { data, error } = await db
+    .from("subscriptions")
+    .select("trial_requires_plan")
+    .eq("id", subscriptionId)
+    .maybeSingle();
+  if (error) return (error as { code?: string }).code === "42703" ? "no_column" : "read_failed";
+  return (data as { trial_requires_plan?: boolean } | null)?.trial_requires_plan === true;
+}
+
+/** Teste de até 3 dias só existe na regra nova; o antigo sempre teve 30. */
+const MAX_NEW_TRIAL_MS = 72 * 3_600_000;
+
+/**
  * Fecha o ciclo gratuito e começa o ciclo cobrado.
  *
  * O que NÃO acontece aqui é o mais importante: nenhuma fatura é emitida,
- * nenhum valor é cobrado e o acesso não é cortado. O cliente termina os 30
- * dias e simplesmente continua trabalhando — só que a partir daí os pedidos
+ * nenhum valor é cobrado e — nos testes antigos, ou quando o plano já foi
+ * escolhido — o acesso não é cortado. O cliente termina o período e simplesmente continua trabalhando — só que a partir daí os pedidos
  * passam a contar para a conta que será apresentada no fim do ciclo seguinte.
  *
  * É como o restaurante que oferece a primeira semana de entregas por conta da
@@ -479,6 +499,38 @@ async function closeFreeTrialCycle(
   openNext = true,
 ): Promise<CloseCycleResult> {
   const now = new Date();
+
+  // Teste novo (48 horas) sem plano escolhido: a loja PAUSA. Nada de virar
+  // cobrança sozinha. Quem decide é o banco, olhando a assinatura travada.
+  const requiresPlan =
+    openNext && subscription.status === "free_trial"
+      ? await exigePlanoNoFim(db, subscription.id)
+      : false;
+
+  // Site publicado antes de o banco receber a regra das 48 horas: a essas lojas
+  // foi prometido que nada seria cobrado sem escolha. Melhor deixá-las no grátis
+  // até a migração chegar do que começar a contar pedido.
+  const durationMs = Date.parse(cycle.cycle_end) - Date.parse(cycle.cycle_start);
+  if (requiresPlan === "no_column" && durationMs <= MAX_NEW_TRIAL_MS) {
+    return { ok: false, error: "Teste de 48 horas aguardando a migração do banco; nada cobrado." };
+  }
+  // Leitura falhou: não dá para saber a regra. Fica para a próxima rodada.
+  if (requiresPlan === "read_failed") {
+    return { ok: false, error: "Não foi possível conferir a regra do teste; nada cobrado." };
+  }
+
+  if (requiresPlan === true) {
+    const { error } = await db.rpc("expire_trial", { p_subscription_id: subscription.id });
+    if (error) return { ok: false, error: `Falha ao encerrar o teste: ${error.message}` };
+    return {
+      ok: true,
+      invoiceId: null,
+      totalAmountCents: 0,
+      nextCycleId: null,
+      alreadyClosed: false,
+      freeTrial: true,
+    };
+  }
 
   const { error: closeError } = await db
     .from("billing_cycles")

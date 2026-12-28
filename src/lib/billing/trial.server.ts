@@ -4,9 +4,9 @@
  * Este módulo NÃO decide nada: ele só chama a função `start_free_trial`, que
  * vive dentro do banco. A decisão fica lá de propósito.
  *
- * O motivo é simples: se "pode ganhar 30 dias?" fosse uma pergunta respondida
+ * O motivo é simples: se "pode ganhar o teste?" fosse uma pergunta respondida
  * pelo aplicativo, bastaria alguém repetir a chamada de cadastro para ganhar
- * mais 30 dias, e outros 30, e assim por diante. Dentro do banco a resposta é
+ * mais um período, e outro, e assim por diante. Dentro do banco a resposta é
  * dada por um índice único — o caderno de reservas que só aceita um nome por
  * mesa. Não adianta insistir: a caneta trava.
  *
@@ -16,7 +16,7 @@
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { asBillingDb } from "./supabaseBridge";
-import { TRIAL_DURATION_DAYS } from "./trial";
+import { DEFAULT_TRIAL_HOURS } from "./trial";
 
 export type GrantTrialResult =
   | {
@@ -42,7 +42,7 @@ export type TrialDenialReason =
 const UNDEFINED_FUNCTION = "42883";
 
 export const TRIAL_DENIAL_MESSAGES: Record<TrialDenialReason, string> = {
-  trial_already_used: "Este e-mail ou documento já utilizou o período gratuito.",
+  trial_already_used: "Este e-mail, documento ou telefone já utilizou o período gratuito.",
   subscription_not_found: "Assinatura não encontrada para liberar o período gratuito.",
   subscription_not_eligible: "Esta assinatura não está em um estado que aceite período gratuito.",
   company_not_found: "Estabelecimento não encontrado para liberar o período gratuito.",
@@ -58,7 +58,7 @@ function isDenialReason(value: unknown): value is TrialDenialReason {
 }
 
 /**
- * Libera os 30 dias para uma assinatura recém-criada.
+ * Libera o período gratuito para uma assinatura recém-criada.
  *
  * NUNCA lança: um cadastro não pode falhar porque o brinde não pôde ser
  * concedido. Quando a concessão é negada, a conta continua existindo e quem
@@ -68,14 +68,15 @@ export async function grantFreeTrial(input: {
   subscriptionId: string;
   ownerEmail: string;
   document?: string | null;
-  durationDays?: number;
 }): Promise<GrantTrialResult> {
   try {
     const { data, error } = await asBillingDb(supabaseAdmin).rpc("start_free_trial", {
       p_subscription_id: input.subscriptionId,
       p_owner_email: input.ownerEmail,
       p_document: input.document ?? null,
-      p_duration_days: input.durationDays ?? TRIAL_DURATION_DAYS,
+      // A duração é decidida pelo banco (`trial_settings`); este parâmetro só
+      // existe para um banco que ainda não recebeu a regra das 48 horas.
+      p_duration_days: Math.ceil(DEFAULT_TRIAL_HOURS / 24),
     });
 
     if (error) {
@@ -111,5 +112,22 @@ export async function grantFreeTrial(input: {
   } catch (err) {
     console.error("[trial] erro inesperado ao conceder o período grátis:", err);
     return { granted: false, reason: "rpc_failed" };
+  }
+}
+
+/**
+ * Loja sem direito a um novo teste: fica salva e parada até escolher um plano.
+ * `false` = não deu para aplicar (banco sem a regra nova).
+ */
+export async function requirePlanWithoutTrial(subscriptionId: string): Promise<boolean> {
+  try {
+    const { data, error } = await asBillingDb(supabaseAdmin).rpc("require_plan_without_trial", {
+      p_subscription_id: subscriptionId,
+    });
+    if (error) console.error("[trial] falha ao exigir plano:", error);
+    return !error && data === true;
+  } catch (err) {
+    console.error("[trial] erro inesperado ao exigir plano:", err);
+    return false;
   }
 }
