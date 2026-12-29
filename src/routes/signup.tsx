@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { GoogleIcon } from "@/components/GoogleIcon";
 import { CHECKOUT_TOKEN_STORAGE_KEY } from "@/lib/billing/checkout";
+import { faixasEmFrase } from "@/lib/billing/centsTexto";
 import { formatCents } from "@/lib/billing/money";
 import {
   PLAN_PRICING,
@@ -637,16 +638,10 @@ function SignupWizard() {
                 Depois de {trialLabel}
               </h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Você escolhe o plano. No CENTS, cada pedido válido conta{" "}
-                <strong className="text-foreground">
-                  {formatCents(PLAN_PRICING.cents.defaultOrderUnitPriceCents)}
-                </strong>
-                ; ao atingir {PLAN_PRICING.cents.promotionThresholdOrders} pedidos em um ciclo, o
-                próximo cai para{" "}
-                <strong className="text-foreground">
-                  {formatCents(PLAN_PRICING.cents.promotionalOrderUnitPriceCents)}
-                </strong>{" "}
-                por pedido. A conta é fechada só no fim do ciclo — nada é cobrado adiantado.
+                Você escolhe o plano. No CENTS, você paga por pedido válido, e cada novo pedido fica
+                mais barato conforme o volume do ciclo:{" "}
+                <strong className="text-foreground">{faixasEmFrase()}</strong>. A conta é fechada só
+                no fim do ciclo — nada é cobrado adiantado.
               </p>
               <p className="mt-2 text-sm text-muted-foreground">
                 Não existe taxa de cadastro nem mensalidade:{" "}
@@ -963,11 +958,9 @@ function SignupWizard() {
                         <strong>{formatCents(pricing.defaultOrderUnitPriceCents)}</strong>
                       </div>
                       <p className="rounded-md bg-background/60 p-2 text-xs text-muted-foreground">
-                        A partir do fim do período grátis, ao atingir{" "}
-                        {pricing.promotionThresholdOrders} pedidos válidos em um ciclo, o próximo
-                        passa a custar {formatCents(pricing.promotionalOrderUnitPriceCents)} por
-                        pedido. Para manter, é preciso atingir a meta em cada ciclo. A cobrança sai
-                        só no fechamento do ciclo.
+                        Depois do período grátis, o valor de cada novo pedido cai conforme o volume
+                        do ciclo: {faixasEmFrase()}. A contagem recomeça a cada ciclo, e a cobrança
+                        sai só no fechamento.
                         {pricing.setupFeeCents > 0 &&
                           ` A taxa única de cadastro de ${formatCents(pricing.setupFeeCents)} entra nessa primeira conta, e em nenhuma outra.`}
                       </p>

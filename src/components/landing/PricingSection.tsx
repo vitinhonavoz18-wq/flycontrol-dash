@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { linhasDasFaixas } from "@/lib/billing/centsTexto";
 import { formatCents } from "@/lib/billing/money";
 import {
   PLAN_PRICING,
@@ -74,23 +75,28 @@ export function PricingSection() {
                 </span>
               </p>
 
-              <p
+              <div
                 className="mt-6 rounded-[var(--fly-radius-sm)] px-4 py-3 text-[14px] leading-[1.5]"
                 style={{
                   background: "var(--fly-primary-soft)",
                   color: "var(--fly-text-secondary)",
                 }}
               >
-                Ao passar de{" "}
-                <strong style={{ color: "var(--fly-primary-ink)" }}>
-                  {cents.promotionThresholdOrders} pedidos
-                </strong>{" "}
-                válidos no mês, cada pedido cai para{" "}
-                <strong style={{ color: "var(--fly-primary-ink)" }}>
-                  {formatCents(cents.promotionalOrderUnitPriceCents)}
-                </strong>{" "}
-                no mês seguinte.
-              </p>
+                <p>Dentro do mesmo mês, cada novo pedido fica mais barato:</p>
+                <ul className="mt-2 space-y-1">
+                  {linhasDasFaixas().map((linha) => (
+                    <li key={linha.nivel} className="flex justify-between gap-4">
+                      <span>{linha.pedidos}</span>
+                      <strong
+                        className="whitespace-nowrap"
+                        style={{ color: "var(--fly-primary-ink)" }}
+                      >
+                        {linha.preco}
+                      </strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
               <ul className="mt-8 space-y-3">
                 {[
