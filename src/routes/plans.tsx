@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Minus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { linhasDasFaixas } from "@/lib/billing/centsTexto";
 import { formatCents } from "@/lib/billing/money";
 import { PLAN_PRICING, type PremiumPlanCode } from "@/lib/billing/plans";
 import { PremiumPlanCards } from "@/components/billing/PremiumPlanCards";
@@ -18,6 +19,8 @@ export const Route = createFileRoute("/plans")({ component: PlansPage });
 const premium = PLAN_PRICING.premium;
 const anual = PLAN_PRICING.premium_anual;
 const cents = PLAN_PRICING.cents;
+
+const faixas = linhasDasFaixas();
 
 const CENTS_BENEFITS = [
   "Gestão de pedidos",
@@ -52,11 +55,11 @@ const COMPARISON: readonly ComparisonRow[] = [
   { feature: "Mesas", premium: true, cents: false },
   { feature: "Garçons", premium: true, cents: false },
   { feature: "Comissões", premium: true, cents: false },
-  { feature: "Promoção por volume", premium: "Não se aplica", cents: true },
+  { feature: "Desconto por volume", premium: "Não se aplica", cents: true },
   {
-    feature: "Preço após atingir a meta",
+    feature: "Preço por pedido",
     premium: "Não se aplica",
-    cents: `${formatCents(cents.promotionalOrderUnitPriceCents)}/pedido`,
+    cents: `De ${faixas[0].preco} a ${faixas[faixas.length - 1].preco}, conforme o volume do ciclo`,
   },
 ];
 
@@ -103,8 +106,7 @@ function AssinarButton({ code }: { code: PremiumPlanCode }) {
 
 function PlansPage() {
   const { data: regras } = useRegrasPublicas();
-  const descontoBps =
-    regras?.desconto_ligado && regras.desconto_bps ? regras.desconto_bps : null;
+  const descontoBps = regras?.desconto_ligado && regras.desconto_bps ? regras.desconto_bps : null;
   return (
     <div className="min-h-dvh bg-background">
       <header className="safe-x border-b border-border">
@@ -186,19 +188,23 @@ function PlansPage() {
                 ))}
               </ul>
 
-              {/* A regra da promoção fica explícita nos dois sentidos: como se
-                  ganha e como se perde. Mostrar só o ganho seria enganoso. */}
+              {/* As faixas aparecem inteiras, e a volta ao começo também: mostrar
+                  só o preço mais baixo seria enganoso. */}
               <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs">
                 <p className="font-semibold text-foreground">
-                  Ao atingir {cents.promotionThresholdOrders} pedidos válidos em um ciclo, o próximo
-                  ciclo passa a custar {formatCents(cents.promotionalOrderUnitPriceCents)} por
-                  pedido.
+                  Dentro do mesmo ciclo, cada novo pedido fica mais barato:
                 </p>
+                <ul className="space-y-1 text-foreground">
+                  {faixas.map((linha) => (
+                    <li key={linha.nivel} className="flex justify-between gap-4">
+                      <span>{linha.pedidos}</span>
+                      <strong className="whitespace-nowrap">{linha.preco}</strong>
+                    </li>
+                  ))}
+                </ul>
                 <p className="text-muted-foreground">
-                  Para manter esse valor, é necessário atingir pelo menos{" "}
-                  {cents.promotionThresholdOrders} pedidos válidos em cada ciclo. Se um ciclo ficar
-                  abaixo da meta, o ciclo seguinte volta para{" "}
-                  {formatCents(cents.defaultOrderUnitPriceCents)} por pedido.
+                  Cada valor vale só para os pedidos daquela faixa. A contagem recomeça a cada
+                  ciclo.
                 </p>
               </div>
 

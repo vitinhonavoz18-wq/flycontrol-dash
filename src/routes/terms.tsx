@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { LegalDocument, LegalSection } from "@/components/legal/LegalDocument";
+import { linhasDasFaixas } from "@/lib/billing/centsTexto";
+import { POLITICA_CENTS_VIGENTE, custoTotalCents } from "@/lib/billing/centsTiers";
 import { formatCents } from "@/lib/billing/money";
 import { PLAN_PRICING, monthlyEquivalentCents } from "@/lib/billing/plans";
 import { PENDING_LEGAL_SECTIONS, TERMS_LAST_UPDATED, TERMS_VERSION } from "@/lib/legal/terms";
@@ -11,6 +13,7 @@ export const Route = createFileRoute("/terms")({ component: TermsPage });
 const premium = PLAN_PRICING.premium;
 const anual = PLAN_PRICING.premium_anual;
 const cents = PLAN_PRICING.cents;
+const PEDIDOS_DO_EXEMPLO = 600;
 const restricted = Object.values(FEATURE_LABELS).join(", ");
 
 function TermsPage() {
@@ -116,21 +119,23 @@ function TermsPage() {
 
       <LegalSection id="promocao" title="4. Redução por volume no plano CENTS">
         <p>
-          Ao atingir <strong>{cents.promotionThresholdOrders} pedidos válidos</strong> em um ciclo,
-          o <strong>ciclo seguinte</strong> passa a ser cobrado a{" "}
-          <strong>{formatCents(cents.promotionalOrderUnitPriceCents)}</strong> por pedido, no lugar
-          de {formatCents(cents.defaultOrderUnitPriceCents)}.
+          O valor de cada pedido válido depende da sua posição na contagem do ciclo, conforme as
+          faixas abaixo:
         </p>
+        <ul className="list-inside list-disc">
+          {linhasDasFaixas().map((linha) => (
+            <li key={linha.nivel}>
+              {linha.pedidos}: <strong>{linha.preco}</strong> por pedido.
+            </li>
+          ))}
+        </ul>
         <p>
-          O ciclo em que a meta foi atingida continua sendo cobrado pelo valor vigente naquele
-          ciclo. A redução nunca é aplicada retroativamente.
+          Cada valor se aplica somente aos pedidos daquela faixa. Ao passar para a faixa seguinte,
+          os pedidos anteriores do mesmo ciclo mantêm o valor da faixa em que entraram. Por exemplo,
+          um ciclo com {PEDIDOS_DO_EXEMPLO} pedidos válidos custa{" "}
+          {formatCents(custoTotalCents(POLITICA_CENTS_VIGENTE, PEDIDOS_DO_EXEMPLO))}.
         </p>
-        <p>
-          Para manter o valor reduzido, é necessário atingir a meta em cada ciclo. Se um ciclo
-          terminar abaixo de {cents.promotionThresholdOrders} pedidos válidos, esse ciclo é cobrado
-          pelo valor que já estava vigente, e o ciclo seguinte retorna a{" "}
-          {formatCents(cents.defaultOrderUnitPriceCents)} por pedido.
-        </p>
+        <p>A contagem recomeça do primeiro pedido a cada novo ciclo.</p>
       </LegalSection>
 
       <LegalSection id="ciclo" title="5. Ciclo de cobrança">

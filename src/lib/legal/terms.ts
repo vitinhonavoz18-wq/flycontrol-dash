@@ -10,9 +10,12 @@
  */
 // 15/10/2026: Premium Mensal a R$ 89,90, Premium Anual a R$ 598,80 por 12 meses,
 // regra de renovação por nova cobrança e preservação do preço contratado.
-export const TERMS_VERSION = "2026-10-15.1";
+//
+// 29/12/2026: o CENTS passa a ser descrito pelas faixas que a fatura já cobra,
+// no lugar da regra antiga (R$ 0,45 no ciclo seguinte a 500 pedidos).
+export const TERMS_VERSION = "2026-12-29.1";
 
-export const TERMS_LAST_UPDATED = "15 de outubro de 2026";
+export const TERMS_LAST_UPDATED = "29 de dezembro de 2026";
 
 /**
  * Seções ainda pendentes de redação jurídica.

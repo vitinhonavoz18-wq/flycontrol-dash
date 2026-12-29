@@ -88,7 +88,7 @@ export const PLAN_PRICING: Readonly<Record<PlanCode, PlanPricing>> = {
     code: "cents",
     name: "CENTS",
     description:
-      "Pague de acordo com o volume de pedidos e reduza o valor por pedido ao atingir a meta mensal.",
+      "Pague só pelos pedidos: quanto mais você vende no mês, menor o valor de cada novo pedido.",
     billingModel: "usage_per_order",
     // Sem taxa de entrada. O CENTS passou a ser só consumo: o cliente entra,
     // usa o período grátis e, se contratar, paga apenas pelos pedidos que
