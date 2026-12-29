@@ -45,5 +45,5 @@ export function linkWhatsAppSuporte(mensagem: string): string {
   return `https://wa.me/${NUMERO_LIMPO}?text=${encodeURIComponent(mensagem)}`;
 }
 
-export const INSTAGRAM_VISIVEL = "@flycontrolofc";
-export const INSTAGRAM_LINK = "https://instagram.com/flycontrolofc";
+export const INSTAGRAM_VISIVEL = "@flydelivery.app";
+export const INSTAGRAM_LINK = "https://instagram.com/flydelivery.app";

@@ -42,7 +42,7 @@ describe("contato da plataforma", () => {
   });
 
   it("o Instagram aponta para o perfil escrito", () => {
-    expect(INSTAGRAM_VISIVEL.startsWith("@")).toBe(true);
+    expect(INSTAGRAM_VISIVEL).toBe("@flydelivery.app");
     expect(INSTAGRAM_LINK).toBe(`https://instagram.com/${INSTAGRAM_VISIVEL.slice(1)}`);
   });
 
@@ -53,6 +53,7 @@ describe("contato da plataforma", () => {
       expect(conteudo).not.toContain("wa.me/");
       expect(conteudo).not.toContain("99937-3863");
       expect(conteudo).not.toContain("flycontrolofc");
+      expect(conteudo).not.toContain("@flydelivery.app");
     }
   });
 
