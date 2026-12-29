@@ -97,7 +97,6 @@ onde o navegador do cliente **já guardou** alguma coisa.
 | `source: "flycontrol"`, `flycontrol-test`, `flycontrol_manual_test` | marcações de origem em registros | relatórios e filtros | histórico fica partido em dois nomes |
 | `flycontrol-v2` (prefixo `flycontrol-`) | cache do aplicativo instalado | limpeza automática do cache antigo | cache velho nunca é apagado |
 | `flycontrol-dash` | nome do repositório e do Worker na Cloudflare | publicação | publicação cria um Worker novo, sem as configurações |
-| `@flycontrolofc` | perfil no Instagram | — | **decisão sua** — ver "O que você precisa fazer" |
 
 Há um teste automático segurando os mais perigosos: `src/lib/brand.test.ts`.
 
@@ -259,7 +258,7 @@ vendo o ícone novo por um tempo (o aparelho guarda o ícone).
 | Supabase → Authentication → URL Configuration | Conferir o "Site name" | Aparece nos e-mails |
 | Google Cloud → tela de consentimento do login com Google | Trocar o nome e a logo do aplicativo | É o que aparece em "Continuar com Google" |
 | InfinityPay e SyncPay | Conferir o nome que aparece para quem paga | As descrições das cobranças novas já saem como "FlyDelivery", mas o nome da conta é configurado lá |
-| Instagram | Decidir se o perfil `@flycontrolofc` muda de nome | O rodapé do site aponta para ele; se mudar, me avise para atualizar `src/lib/landing/contato.ts` |
+| Instagram | Nada: feito em 29/12/2026 | O rodapé do site aponta para `@flydelivery.app`; o endereço fica em `src/lib/landing/contato.ts` |
 | n8n | Nada obrigatório | Os fluxos usam endereços e chaves, que não mudaram |
 | Domínio | Decidir se o painel ganha um endereço novo (ex.: `painel.flydelivery...`) | **Não foi alterado.** Trocar domínio exige plano próprio: DNS, redirecionamento do endereço antigo, atualizar `FLYCONTROL_PUBLIC_URL`, InfinityPay, SyncPay, n8n e o site de pedidos |
 
